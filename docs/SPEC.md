@@ -251,3 +251,15 @@ data class Settings(val locale: LocaleTag, val reduceTransparency: Boolean,
 1. 在 PICO Space Pro 上按 15.3/15.4 走查眼动蓄力/捏合、三输入路径、Hall 双窗口、MediaStore 分享图、设置持久化与 30 分钟稳定性，并回填方框与结果；`GameEngineStabilityTest` 仅是 JVM 侧脚本对局对应物，不能替代头显验收。
 2. 用真机 2560×1440 截图替换 `store/detail-1.jpg` 并按需补 `detail-2.jpg`…`detail-7.jpg`。
 3. 在 GitHub 创建公开仓库 `Boulea7/gaze-repel-xr`（当前本地无 remote）并推送本 commit，随后在 Vibe Lab 表单填写完整 40 位 Commit SHA。
+
+### 15.7 提交前事实刷新（2026-12-04 文档收尾，HEAD `25847c2`）
+
+本节按实测刷新文档中的数字与检查器结论；§15.6 是上一轮评审修复的时点记录，其中「JVM 单测 76 个」与「PASS 20 · WARN 0」是该轮（收尾 commit `a5637f8`）当时的证据，作为历史记录保留不改。
+
+- 测试总数：只读汇总 `app/build/test-results/testDebugUnitTest/` 下 11 份 JUnit XML（按任务约束未重跑 Gradle），实测 **tests=83、failures=0、errors=0、skipped=0**。其中 `core`/`state` 领域与持久化用例 76 项（即 §15.6 记录的 76 项），另 7 项为后续物料轮新增的 `screenshot.StoreScreenScreenshotTest` Roborazzi/Robolectric 截图测试；`store/screens/real-*.png` 7 张尺寸实测与 `store/README.md` 维度表一致（5 张 2240×1360、2 张 1920×1440）。
+- 检查器 Python 自测：`python3 -I tools/test_vibelab_check.py` 实测 `Ran 39 tests ... OK`，与 §15.6 记录的 39 项一致。
+- 本仓自带 `tools/vibelab_check.py` 为 **v1.1.0**（规则基线 `tools/vibelab_rules.json`，schema 1.0.0，证据基准 2026-12-04）；对磁盘现有 `app/build/outputs/apk/release/app-release-unsigned.apk`（mtime 2026-12-04 05:55）运行 README 记载命令，实测汇总 **PASS 24 · WARN 0 · FAIL 0**、退出码 0，覆盖仓库结构、禁用项扫描、Gradle 8.13 / AGP 8.13.2 / SDK / ABI / 字节码目标、vibelab.yaml 契约、7 张物料的精确尺寸与体积、参赛前缀、占位符、AI 字段、APK 体积、zipalign `-P 16` 与 arm64 16KB ELF 对齐；该版本不包含 `apk_stale` 构建时效检查。
+- 就绪度审计使用 vibelab-starter 工具集的检查器 **v1.2.0**（含 `apk_stale` 时效检查）对本仓只读核查，记录结论为 **PASS 24 · WARN 1 · FAIL 0**、退出码 0：唯一 WARN 是现有 APK（05:55）早于 HEAD `25847c2`（06:53；其后 `3a4da2e` 等提交改动了商店物料与文档）。按提交前流程，本文档提交后由统一构建阶段用 JDK 17/21（不使用 JDK 25）执行 `./gradlew clean assembleRelease` 重建与最终 HEAD 对齐的 unsigned APK 并复跑检查，目标 WARN=0、保存输出；本次文档刷新按任务约束不运行 Gradle 构建。
+- 提交与远端：`git rev-list --count HEAD` 实测本地 `main` 共 **12** 个提交，HEAD 为 `25847c20e51d14f0c6ad733421a4cf035b277478`，工作树干净；`git remote -v` 仍为空，GitHub 公开仓 `Boulea7/gaze-repel-xr` 尚未创建、未推送（就绪清单第 1 项，属需仓库所有者明确授权的外部写操作，本步骤不处理）。
+- 其他核对：`tools/fonts/NotoSansSC-VF.ttf` 的 SHA-256 实测与 `tools/fonts/README.md` 登记值 `a3041811…99af0da` 一致；`ASSET_CREDITS.md` 台账登记的 9 个游戏音频与 `app/src/main/assets/audio/game/` 实际文件一一对应，模板兜底音 `app/src/main/assets/audio/spatial_commit_cue.wav` 存在；`Achievements.kt` 中本地成就定义为 12 个，与 README、`vibelab.yaml` version.notes 及 `store/README.md` 的口径一致。
+- 本节不改变 §15.3/§15.4/§15.5 真机相关复选框的未勾选状态：眼动链路、三输入路径、Hall 双窗口、MediaStore 分享与 30 分钟稳定性仍须仓库所有者在 PICO Space Pro 上亲自验收并回填，Agent 不得代勾。

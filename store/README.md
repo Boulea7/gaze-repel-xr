@@ -237,10 +237,16 @@ python3 -I tools/test_vibelab_check.py          # checker unit tests (stdlib onl
 python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-The checker validates manifest/yaml fields, exact image dimensions and byte
-limits, and (with an APK) zipalign/ELF 16 KB alignment plus the `apk_stale`
-build-freshness check (the APK must not be older than the tracked source inputs
-or HEAD). Build with `./gradlew --offline assembleRelease` immediately before
+The checker vendored in this repository (`tools/vibelab_check.py`, v1.1.0,
+with `tools/vibelab_rules.json`) validates repository shape and forbidden
+items, the Gradle/AGP/SDK/ABI red lines, manifest/yaml fields and length/enum
+contracts, exact image dimensions and byte limits, placeholder/secret scans,
+and (with an APK) APK size plus `zipalign -P 16` and native-library ELF 16 KB
+alignment. It is read-only and exits 0 when there is no FAIL (WARN allowed).
+The `apk_stale` build-freshness check (the APK must not be older than the
+tracked source inputs or HEAD) is implemented by the newer v1.2.0 checker in
+the `vibelab-starter` toolkit used by the readiness audit; whichever checker
+is run, build with `./gradlew --offline assembleRelease` immediately before
 the check so the auto-detected
 `app/build/outputs/apk/release/app-release-unsigned.apk` (also pinned by
 `build.apk_path` in `../vibelab.yaml`) is current.
