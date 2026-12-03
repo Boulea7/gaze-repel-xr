@@ -16,36 +16,24 @@
 
 ## 截图与视觉物料
 
-`store/` 已提交全套原创品牌物料：1024 透明 Pillow 源图 `store/source/icon-source-1024.png`（居中留白的原创加班团子面部形象，无文字、无 emoji；96 px 小尺寸下省略小公文包），经仓库 `tools/make_icon.py`（vibelab-starter 同款 R1001 图标管线，暖色调色板）在 R1001 内切圆背景上生成单一赤陶色玻璃卡片 + 居中团子的商店图标与包内三层图标，经 `tools/make_brand_art.py`（`tools/make_poster.py` 为其兼容入口）用内置 OFL Noto Sans SC 离线排版生成海报。规格与再生成命令见 [store/README.md](store/README.md)。
+`store/` 已提交全套商店物料：`store/icon-1024.jpg` 与包内 R1001 三层图标由 `tools/make_icon.py` 从 1024 透明团子源图 `store/source/icon-source-1024.png`（`tools/make_brand_art.py` 生成，居中留白的原创加班团子面部，96 px 下省略公文包）生成——单一赤陶色（`#C05F3C`）玻璃卡片 + 居中团子，暖色调 R1001 内切圆背景。`store/poster-2560x1440.jpg` 宽海报、`store/detail-1.jpg` … `store/detail-5.jpg` 详情图与 `store/square-poster-1024.jpg` 方海报则由 `tools/make_poster.py` 用内置 OFL Noto Sans SC 离线排版，把 `store/screens/real-*.png` 中 Roborazzi/Robolectric 在 JVM 上渲染的**最新真实 Compose 界面**合成进白色液态玻璃相框：宽海报保持左标题/文案、右真实玩法界面的版式并沿用原有中文文案；五张详情图依次为结算卡、核心玩法、开始界面、Hall 排行榜与 Hall 成就墙。规格与再生成命令见 [store/README.md](store/README.md)。
 
-![眼神退退退 2560×1440 宽海报：赛事标识、中文标题、玩法要点与游戏舞台示意](store/poster-2560x1440.jpg)
+![眼神退退退 2560×1440 宽海报：赛事标识、中文标题、玩法要点与真实游戏界面](store/poster-2560x1440.jpg)
 
-![结算卡、成就墙与离线分享图的 2560×1440 品牌详情图](store/detail-1.jpg)
+![结算卡真实界面的 2560×1440 详情图](store/detail-1.jpg)
 
-![眼神退退退 1024×1024 Space Program 方海报](store/square-poster-1024.jpg)
+![眼神退退退 1024×1024 Space Program 方海报（真实主界面）](store/square-poster-1024.jpg)
 
 ![眼神退退退 1024×1024 应用图标](store/icon-1024.jpg)
 
-以上海报与详情图中的游戏画面是按 `BlobArt.kt` 同一套扁平语法绘制的品牌插画，不是真机截图。正式提交前需在 PICO Space Pro 上采集真实画面，按下列截图位替换 `detail-1.jpg` 并新增 `detail-2.jpg` … `detail-7.jpg`（统一导出 2560×1440 JPG、每张 ≤5 MiB，共 1–7 张）：
-
-| 截图位 | 建议画面 | 目标路径 | 状态 |
-| --- | --- | --- | --- |
-| 1 | 主菜单与三档难度选择 | `store/detail-1.jpg`（替换现有插画） | 待真机截取 |
-| 2 | 注视团子蓄力环填满 + 捏合击退钩子帧 | `store/detail-2.jpg` | 待真机截取 |
-| 3 | 五种烦恼团子波次与连击横幅 | `store/detail-3.jpg` | 待真机截取 |
-| 4 | 满屏能量大招清屏 | `store/detail-4.jpg` | 待真机截取 |
-| 5 | 结算卡（击退数/最高连击/称号/新成就）与分享图保存 | `store/detail-5.jpg` | 待真机截取 |
-| 6 | 独立第二窗口：排行榜与成就墙 | `store/detail-6.jpg` | 待真机截取 |
-| 7 | 设置侧栏：双语切换、无障碍与隐私入口 | `store/detail-7.jpg` | 待真机截取 |
-
-真机截图由设备所有者在空闲窗口执行；本仓库的物料准备过程不对正在使用的头显执行任何 adb 写操作，真机走查清单见 [docs/SPEC.md](docs/SPEC.md) §15。
+海报与详情图中的界面全部来自 `store/screens/real-*.png`：生产 composable 在 Robolectric + NATIVE Skia 下的真实 JVM 渲染（主窗口 2240×1360、Hall 窗口 1920×1440，xhdpi），由 `:app:recordStoreScreens` 一键复现；它们是真实 UI 而非插画，但还不是 PICO Space Pro 真机截图。当前 `detail-1.jpg` … `detail-5.jpg` 覆盖结算卡、核心玩法、开始界面、排行榜与成就墙。正式提交前仍建议由设备所有者在头显空闲时采集原生 2560×1440 画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），按 [store/README.md](store/README.md) 的清单替换或增补到 1–7 张。本仓库的物料准备不对正在使用的头显执行任何 adb 写操作，真机走查清单见 [docs/SPEC.md](docs/SPEC.md) §15。
 
 ## 环境要求
 
 - JDK 21（本机验证）；云端 Vibe Lab 构建使用 JDK 17（字节码目标 ≤17）。
 - Android SDK 35（compileSdk/targetSdk 35，minSdk 32），`ANDROID_HOME=$HOME/Library/Android/sdk`。
 - Gradle Wrapper 8.13（依赖已在本机离线缓存；构建使用 `--offline`）。
-- 可选：Python 3 + Pillow（仅重新生成商店物料时需要，可用 `uv run --with pillow python tools/make_brand_art.py`）；自检器与 Python 测试仅用标准库。
+- 可选：Python 3 + Pillow（仅重新生成商店物料时需要，可用 `uv run --with pillow python tools/make_poster.py` 合成真实截图海报/详情图，或 `uv run --with pillow python tools/make_brand_art.py` 重建团子图标源图）；自检器与 Python 测试仅用标准库。
 
 ## 构建、测试与校验
 
@@ -96,8 +84,9 @@ app/src/main/kotlin/io/github/boulea7/gazerepel/
     └── settings/         # 设置 Subwindow（含隐私政策入口）
 app/src/main/res/        # R1001 三层图标 + SDF 掩码、mipmap 启动图标、中英 app_name
 tools/                   # vibelab_check.py 自检器 + 规则 + 单测、make_icon.py、
-                         #   make_poster.py、make_brand_art.py（原创团子品牌物料）、字体
-store/                   # 商店图标/宽海报/方海报/详情图与图标源图
+                         #   make_poster.py（真实截图合成海报/详情/方海报）、
+                         #   make_brand_art.py（团子图标源图与品牌插画）、字体
+store/                   # 商店图标/宽海报/方海报/detail-1..5（真实界面合成）、screens/ 真实 JVM 渲染与图标源图
 docs/SPEC.md             # 产品与技术规格、验收清单（真机走查项待头显执行回填）
 PRIVACY.md               # 简体中文隐私政策（附英文摘要）
 ASSET_CREDITS.md         # CC0 音效与原创视觉素材台账
@@ -109,19 +98,31 @@ ASSET_CREDITS.md         # CC0 音效与原创视觉素材台账
 
 ## 素材与许可
 
-- 团子形象、图标矢量、分享卡与商店品牌图均为本项目原创绘制（`ui/game/BlobArt.kt`、`data/ShareCardRenderer.kt`、`tools/make_brand_art.py`），不使用任何现有 IP 或 emoji 图标。
+- 团子形象、图标矢量与分享卡均为本项目原创绘制（`ui/game/BlobArt.kt`、`data/ShareCardRenderer.kt`、`tools/make_brand_art.py`）；商店海报/详情图中的界面是本项目自己的 Compose 真实渲染（`tools/make_poster.py` 合成 `store/screens/real-*.png`），不使用任何现有 IP 或 emoji 图标。
 - 音效全部复制自本机 CC0 素材库并在 [ASSET_CREDITS.md](ASSET_CREDITS.md) 逐一登记来源与许可（CC0 1.0）。
 - 白色液态玻璃令牌移植自团队设计参考；仓库代码以 [MIT](LICENSE) 发布；捆绑字体 Noto Sans SC 为 SIL OFL 1.1（见 `tools/fonts/`）。
 
 ## 商店物料再生成
 
 ```sh
-uv run --with pillow python tools/make_brand_art.py   # 原创团子 1024 源图 + 宽/方/详情品牌图
-uv run --with pillow python tools/make_icon.py --accent '#C05F3C' --bg-bottom '#E9E2F5' --flat-bottom '#E7E0F6'  # R1001 三层图标 + 启动图标 + store/icon-1024.jpg
-uv run --with pillow python tools/make_icon.py --check  # 校验 R1001 内切圆 alpha=255 与 JPG 规格
+# 1) （UI 变更后）在 JVM 上重渲染七张真实界面到 store/screens/real-*.png
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --no-daemon :app:recordStoreScreens
+
+# 2) 用最新真实截图合成 poster / detail-1..5 / square-poster（Pillow）
+uv run --with pillow python tools/make_poster.py
+#   本机也可用已装 Pillow 的共享资产 venv：/tmp/lamp-assets-venv/bin/python tools/make_poster.py
+
+# 3) 仅在团子源图需要重建时：原创 1024 透明源图（make_brand_art 另含旧插画合成函数）
+uv run --with pillow python tools/make_brand_art.py
+
+# 4) R1001 三层图标 + 启动图标 + store/icon-1024.jpg，并校验规格
+uv run --with pillow python tools/make_icon.py --accent '#C05F3C' --bg-bottom '#E9E2F5' --flat-bottom '#E7E0F6'
+uv run --with pillow python tools/make_icon.py --check
 ```
 
-`store/detail-1.jpg` 当前为原创品牌插画；正式提交前需在 PICO Space Pro 真机截取 1–7 张 2560×1440 真实画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置/成就墙）替换，并按 `docs/SPEC.md §15.3/§15.4` 完成真机走查与 30 分钟稳定性验收后回填清单。
+`store/poster-2560x1440.jpg`、`store/detail-1.jpg` … `store/detail-5.jpg` 与 `store/square-poster-1024.jpg` 现在都是真实 Compose 界面的合成图（JVM 渲染，非真机截图）。正式提交前仍建议在 PICO Space Pro 上采集 1–7 张原生 2560×1440 真实画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），用 `tools/make_poster.py --screenshot/--home/...` 或同等合成替换，并按 `docs/SPEC.md §15.3/§15.4` 完成真机走查与 30 分钟稳定性验收后回填清单。
 
 ## 提交状态
 

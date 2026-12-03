@@ -60,10 +60,13 @@ Kenney 音频包许可原文（`kenney/ui-audio/License.txt`）：
   生成：`layer_0` 为暖色调内切圆背景，`layer_1` 为单一赤陶色（`#C05F3C`）
   玻璃卡片（584×544，标记约占卡宽 68.5%、四周 ≥14% 留白），不再使用
   vibelab-starter 的蓝色四瓣花模板图标，也不再堆叠轨道环 + 白色底板。
-  `tools/make_poster.py` 现为转发到 `make_brand_art.py` 的兼容
-  入口。`store/detail-1.jpg` 当前为原创结算卡插画；正式上架前将按
-  `store/README.md` 替换为 PICO Space Pro 真机截图（截图本身为本项目游戏画面，
-  不含第三方素材）。
+  `tools/make_poster.py` 是商店图合成管线：读取
+  `store/screens/real-*.png`（Roborazzi/Robolectric 在 JVM 上渲染的本项目
+  真实 Compose 界面），用内置 Noto Sans SC 按左标题右界面版式合成
+  `store/poster-2560x1440.jpg`、`store/detail-1.jpg` … `detail-5.jpg` 与
+  `store/square-poster-1024.jpg`。`make_brand_art.py` 另保留早期原创结算卡/
+  舞台插画合成函数；上架前可按 `store/README.md` 再补 PICO Space Pro 真机
+  截图替换或增补详情图（截图本身为本项目游戏画面，不含第三方素材）。
 
 ## 合规口径
 

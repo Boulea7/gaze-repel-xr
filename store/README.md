@@ -1,13 +1,18 @@
 # Store materials / 提交物料
 
 This folder holds the PICO Vibe Lab and PICO Space Program marketing assets for
-**Gaze Repel（眼神退退退 / GAZE REPEL）**. All committed artwork is original
-project branding built from the game's own worry-blob characters (the same flat
-grammar as `app/src/main/kotlin/io/github/boulea7/gazerepel/ui/game/BlobArt.kt`
-and `data/ShareCardRenderer.kt`), generated offline by the Pillow pipeline in
-`../tools/make_brand_art.py` and the R1001 icon pipeline `../tools/make_icon.py`.
-No vibelab-starter / Hello Space template imagery remains in the shipped
-materials.
+**Gaze Repel（眼神退退退 / GAZE REPEL）**. The store JPGs are real interfaces:
+`poster-2560x1440.jpg`, `detail-1.jpg` … `detail-5.jpg` and
+`square-poster-1024.jpg` are composed by `../tools/make_poster.py` from the
+latest `screens/real-*.png` renders — real production Compose screens rasterized
+on the JVM by Roborazzi/Robolectric — framed in the white liquid-glass language
+with the Gaze Repel terracotta palette and the original Chinese/English copy.
+The app icon (`icon-1024.jpg`) and the in-package R1001 icon set come from the
+original worry-blob branding built with the same flat grammar as
+`app/src/main/kotlin/io/github/boulea7/gazerepel/ui/game/BlobArt.kt` and
+`data/ShareCardRenderer.kt`, via `../tools/make_brand_art.py` (icon source) and
+`../tools/make_icon.py`. No vibelab-starter / Hello Space template imagery
+remains in the shipped materials.
 
 `screens/real-*.png` are a separate, reproducible asset set: real Compose
 screens (start page, playing state in zh/en with the charge ring and combo
@@ -16,24 +21,24 @@ Roborazzi + Robolectric from the production composables and sample state. See
 [Regenerate the real Compose screens on the JVM](#regenerate-the-real-compose-screens-on-the-jvm)
 for the one-command regeneration and the dimension table.
 
-The one remaining owner action before submission is replacing the illustrated
-`detail-1.jpg` (and adding `detail-2.jpg` … `detail-7.jpg`) with real PICO Space
-Pro headset captures at the exact 2560×1440 spec; the current detail image is a
-branded illustration of the settlement card, not a device screenshot. The JVM
-renders in `screens/` are real UI but at the panel's dp-derived pixel sizes
-(2240×1360 / 1920×1440), so they are the reproducible store-screen source and
-can be upscaled/composited into the 2560×1440 detail JPGs rather than replacing
-the headset-capture checklist below.
+The committed poster and detail images now use the real JVM renders directly:
+`make_poster.py` contain-fits each 2240×1360 / 1920×1440 screen into exact
+2560×1440 (or 1024×1024) canvases with rounded glass frames, so no UI is
+cropped and every text line stays legible. These are real Compose screens but
+not PICO Space Pro headset captures; replacing or extending the set with native
+device captures at the exact 2560×1440 spec remains an optional owner upgrade
+(checklist below), and the `screens/` renders stay the reproducible source for
+re-compositing after UI changes.
 
 ## Specs (from `../docs/VIBELAB_RULES.md`, evidence 2026-12-04)
 
 | File | Spec | Current content | Required by |
 | --- | --- | --- | --- |
 | `icon-1024.jpg` | 1024×1024 JPG, ≤ 4 MiB, sRGB, no EXIF | OVERTIME worry blob centred on one terracotta glass card over the warm R1001 circle | Vibe Lab app icon (optional in the form) |
-| `poster-2560x1440.jpg` | 2560×1440 (16:9) JPG, ≤ 5 MiB | Brand wide poster with stage illustration | Wide poster, **required** |
-| `detail-1.jpg` | 2560×1440 JPG/PNG, ≤ 5 MiB each, 1–7 images | Brand settlement-card illustration (replace with real capture) | Detail images, **required** |
-| `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Square icon-tile poster with the same terracotta card + blob | Space Program contest square poster |
-| `source/icon-source-1024.png` | 1024×1024 transparent PNG | Face-only OVERTIME blob source, 400×384 mark bbox centred | Input to `make_icon.py` |
+| `poster-2560x1440.jpg` | 2560×1440 (16:9) JPG, ≤ 5 MiB | Left title/copy + right real `real-game-playing-zh.png` in a glass frame | Wide poster, **required** |
+| `detail-1.jpg` … `detail-5.jpg` | 2560×1440 JPG, ≤ 5 MiB each, 1–7 images | Real settlement / playing / home / leaderboard / achievements screens with bilingual captions; detail-4/5 add bullet cards | Detail images, **required**; all five listed in `../vibelab.yaml` |
+| `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Brand title block + framed real `real-home-zh.png` | Space Program contest square poster |
+| `source/icon-source-1024.png` | 1024×1024 transparent PNG | Face-only OVERTIME blob source, 400×384 mark bbox centred | Input to `make_icon.py` / `make_brand_art.py` |
 
 The in-package launcher assets are not in this folder: `../app/src/main/res/`
 contains the `PXRC-Package-R1001` three-layer PNG icon
@@ -48,13 +53,43 @@ orbit ring + white plate double frame was removed because the oversized blob
 overflowed the plate), and `layer_2` is the front source mark; the XML arrays
 list the stack as `[layer_2, layer_1, layer_0]`.
 
-## Regenerate all brand artwork
+## Regenerate the store images from real screens
 
-Pillow is not in the system Python on this machine; use `uv`'s ephemeral
-environment (no project venv needed):
+The store JPG pipeline is `../tools/make_poster.py` (the same real-screen
+composition pattern as the lamp-letters-xr pilot): it reads
+`screens/real-*.png`, keeps the left-title / right-interface poster layout and
+the reviewed Chinese copy, and writes the exact-size JPGs. Pillow is not in the
+system Python on this machine; use `uv`'s ephemeral environment or the shared
+asset venv that already has Pillow:
 
 ```sh
-# 1) Original blob source + wide/square/detail JPGs (also regenerates the source)
+# After any UI change, re-render the seven JVM screens first (the first
+# resolution needs the network once; afterwards add --offline):
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --no-daemon :app:recordStoreScreens
+
+# Compose poster + detail-1..5 + square poster from the latest screens:
+uv run --with pillow python tools/make_poster.py
+# or:  /tmp/lamp-assets-venv/bin/python tools/make_poster.py
+
+# Override individual sources, e.g. a future headset capture for the hero:
+python tools/make_poster.py --screenshot /path/to/hero.png
+```
+
+The script uses only the bundled SIL-OFL font
+`../tools/fonts/NotoSansSC-VF.ttf` (Noto Sans SC; license text
+`../tools/fonts/NotoSansSC-OFL.txt`) and Pillow, runs fully offline, and
+verifies every output's exact pixel size and the 5 MiB JPEG limit.
+
+## Regenerate the icon / blob source
+
+The app icon and R1001 launcher set still come from the original Pillow blob
+artwork:
+
+```sh
+# 1) Original face-only blob source (store/source/icon-source-1024.png).
+#    make_brand_art.py also keeps the legacy illustrated poster/detail composers.
 uv run --with pillow python tools/make_brand_art.py
 
 # 2) Rebuild the R1001 icon set + store/icon-1024.jpg + launcher PNG with the
@@ -66,11 +101,10 @@ uv run --with pillow python tools/make_icon.py \
 ```
 
 Any Python with Pillow installed works too (`python3 tools/make_brand_art.py`).
-Both scripts use only the bundled SIL-OFL font `../tools/fonts/NotoSansSC-VF.ttf`
-(Noto Sans SC; license text `../tools/fonts/NotoSansSC-OFL.txt`) and run fully
-offline. `tools/make_poster.py` is a compatibility shim that forwards to
-`make_brand_art.py` (the old Hello Space template generator was removed because
-its output was the review-blocker placeholder material).
+Both scripts use the bundled Noto Sans SC font and run fully offline. Note that
+running `make_brand_art.py` rewrites the legacy *illustrated* poster/detail JPGs;
+the committed store images are the real-screen outputs of `make_poster.py`, so
+run `make_poster.py` last if you run both.
 
 `make_icon.py` produces the upload JPG, the flat launcher PNG, the three R1001
 color layers, the three signed-distance masks and `drawables_3d.xml`, then
@@ -170,26 +204,30 @@ the independent Hall window is `960x720 dp` (`Main.kt`
 | `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: the 12-definition grid with the tuned 7/12 unlocked mix (soft-green icon tiles with check + unlock date) and soft-grey locked tiles |
 
 These JVM renders need no headset and no adb; they are reproducible on any
-machine with the JDK 21 / Android SDK environment above. They can be composited
-into the marketing JPGs with the Pillow pipeline (`tools/make_brand_art.py` /
-`tools/make_poster.py`) or used directly as store detail images.
+machine with the JDK 21 / Android SDK environment above. `tools/make_poster.py`
+composites them into the committed marketing JPGs (poster, detail-1..5, square
+poster); the PNGs can also be used directly as store detail images.
 
 ## Real-device screenshots (owner follow-up)
 
 The task discipline for this review pass forbids adb writes while the owner is
-using the headset, so no PICO Space Pro captures were taken. Before submitting:
+using the headset, so no PICO Space Pro captures were taken; the committed
+store images are the reproducible JVM real-screen composites described above.
+Before the final submission, optionally upgrade to device captures:
 
 1. On the device, capture the core flows at 2560×1440 (or the headset's native
-   capture and downscale/cover-export to exact 2560×1440 JPG):
+   capture and export to exact 2560×1440 JPG):
    hook frame (gaze charge + repel) → core play with all five blob types →
    combo/milestone banner → full-screen ultimate → settlement card → Hall
    leaderboard/achievements window → settings + privacy entry.
-2. Replace `detail-1.jpg` with the best settlement/share shot and add
-   `detail-2.jpg` … `detail-7.jpg` in the narrative order recommended by
-   `../docs/VIBELAB_RULES.md`: hook → core flow → Space Pro capabilities →
-   multi-window → art → share card. Keep each ≤ 5 MiB and exact dimensions.
-3. Optionally rebuild a poster that frames a capture with your own image tooling;
-   the committed `poster-2560x1440.jpg` remains a valid branded illustration.
+2. Replace or extend `detail-1.jpg` … `detail-5.jpg` (up to `detail-7.jpg`) in
+   the narrative order recommended by `../docs/VIBELAB_RULES.md`: hook → core
+   flow → Space Pro capabilities → multi-window → art → share card. Keep each
+   ≤ 5 MiB and exact dimensions, list every path in `../vibelab.yaml`, and
+   re-run `tools/make_poster.py` with `--screenshot/--home/...` overrides or
+   equivalent compositing.
+3. Optionally rebuild the wide/square poster around a headset capture; the
+   committed posters already frame the latest real JVM screens.
 4. Re-run the checker and the full verification command from `../README.md`.
 
 ## Validate
@@ -200,4 +238,9 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 ```
 
 The checker validates manifest/yaml fields, exact image dimensions and byte
-limits, and (with `--apk`) zipalign/ELF 16 KB alignment.
+limits, and (with an APK) zipalign/ELF 16 KB alignment plus the `apk_stale`
+build-freshness check (the APK must not be older than the tracked source inputs
+or HEAD). Build with `./gradlew --offline assembleRelease` immediately before
+the check so the auto-detected
+`app/build/outputs/apk/release/app-release-unsigned.apk` (also pinned by
+`build.apk_path` in `../vibelab.yaml`) is current.

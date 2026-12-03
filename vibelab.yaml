@@ -34,14 +34,18 @@ app:
   category: game
   icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB (tools/make_icon.py)
   landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB (required)
-  detail_images:                  # 1-7 images, 2560x1440 <=5 MiB; replace with real headset shots
+  detail_images:                  # 1-7 images, 2560x1440 <=5 MiB; real Compose screens composited by tools/make_poster.py (detail-1..5: settlement, playing, home, leaderboard, achievements)
     - store/detail-1.jpg
+    - store/detail-2.jpg
+    - store/detail-3.jpg
+    - store/detail-4.jpg
+    - store/detail-5.jpg
   videos: []
 
 version:
   name: "0.1.0"
   notes: |
-    首个可玩实现：PICO Spatial Compose 6.3.4 白色液态玻璃空间界面；主菜单三档难度、3-2-1 倒计时、Canvas 团子波次与蓄力环、捏合/扳机/键盘击退、连击与里程碑、精神值、大招清屏、暂停与结算卡（称号/数据/新成就/分享图保存）；独立 GazeRepelHall 第二窗口（三难度 Top10 排行榜 + 12 成就墙 + 累计统计）与主窗口共享状态；设置侧栏六项偏好持久化；CC0 SoundPool 音效与刻意事件触觉；Android 13+ 返回层级；默认中文、可切 English。
+    首个可玩实现：PICO Spatial Compose 6.3.4 白色液态玻璃空间界面；主菜单三档难度、3-2-1 倒计时、Canvas 团子波次与蓄力环、捏合/扳机/键盘击退、连击与里程碑、精神值、大招清屏、暂停与结算卡（称号/数据/新成就/分享图保存）；独立 GazeRepelHall 第二窗口（三难度 Top10 排行榜 + 12 成就墙 + 累计统计）与主窗口共享状态；设置侧栏六项偏好持久化；CC0 SoundPool 音效与刻意事件触觉；Android 13+ 返回层级；默认中文、可切 English。商店宽海报、detail-1..5 与方形海报已改用 Roborazzi/Robolectric 在 JVM 渲染的最新真实 Compose 界面（store/screens/real-*.png，经 tools/make_poster.py 按左标题右界面版式合成，沿用原有文案），商店图标与包内 R1001 图标为 make_icon.py 的赤陶玻璃卡新图标；上架前可再补 PICO Space Pro 真机 2560×1440 截图覆盖。
   # contact_email is intentionally omitted: the public repo must not carry a personal email.
   # review_notes: "Test path: Home -> pick difficulty -> Start -> gaze a blob ~0.6s -> pinch; open Hall from settlement."
 
@@ -66,7 +70,7 @@ build:
   # ---- Team CI / checker extensions (official CLI ignores these) ----
   working_dir: "."
   command: "./gradlew assembleDebug testDebugUnitTest"
-  apk_path: "app/build/outputs/apk/debug/app-debug.apk"
+  apk_path: "app/build/outputs/apk/release/app-release-unsigned.apk"
   abi:
     - "arm64-v8a"
   min_sdk: 32
