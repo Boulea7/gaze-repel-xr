@@ -86,6 +86,13 @@ dependencies {
     implementation(libs.spatial.ui.design)
     implementation(libs.spatial.ui.sense)
     implementation(libs.spatial.ui.tracking)
+
+    // Pure-JVM unit tests for io.github.boulea7.gazerepel.core.
+    // org.json is provided by the Android platform in main; the real artifact on
+    // the test classpath makes CoreJson round-trips and corrupt-file recovery
+    // run under plain JUnit instead of the stubbed android.jar.
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
 
 // Required by PICO Spatial BOM so upstream Compose UI artifacts do not collide with Spatial UI.
