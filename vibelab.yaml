@@ -50,9 +50,11 @@ build:
   repo_visibility: public
   # commit_sha omitted: pico-release-cli uses the local Git HEAD at submission time.
   tech_stack: android_spatial
-  # Truthful production toolchain for this implementation.
+  # Truthful production toolchain for this implementation: the workflow fleet
+  # mixed Claude Haiku (bulk fan-out / material generation) and Claude Opus
+  # (key integration and review steps), all driven through Claude Code.
   ai_tool: "Claude Code"
-  ai_model: "Claude Opus 5.5"
+  ai_model: "Claude（Haiku 与 Opus 混合）"
   # Only capabilities implemented AND with a verified fallback are declared.
   # controller_support is the required first tag; eye_tracking / hand_tracking
   # are added only after real-headset verification of the gaze chain and the

@@ -14,6 +14,32 @@
 - **返回层级**：设置 Subwindow → Hall 独立窗口 → 暂停/继续/倒计时或结算→主菜单 → 退出 Activity；Android 13+ `OnBackInvokedCallback` 覆盖手柄 Y/B 与系统返回。
 - **无障碍**：默认简体中文、可切 English 并持久化；标准/大/特大三档字号（空间元信息 ≥15sp）；降低透明度、减弱动态、音效/音量/触觉开关；所有可点区域 ≥60dp；无黑色/深灰实色描边；不使用 emoji 作为图标。
 
+## 截图与视觉物料
+
+`store/` 已提交全套原创品牌物料：1024 透明 Pillow 源图 `store/source/icon-source-1024.png`（白色玻璃质感 + 原创加班团子几何形象，无文字、无 emoji），经仓库 `tools/make_icon.py`（vibelab-starter 同款 R1001 图标管线，暖色调色板）生成图标与包内三层图标，经 `tools/make_brand_art.py`（`tools/make_poster.py` 为其兼容入口）用内置 OFL Noto Sans SC 离线排版生成海报。规格与再生成命令见 [store/README.md](store/README.md)。
+
+![眼神退退退 2560×1440 宽海报：赛事标识、中文标题、玩法要点与游戏舞台示意](store/poster-2560x1440.jpg)
+
+![结算卡、成就墙与离线分享图的 2560×1440 品牌详情图](store/detail-1.jpg)
+
+![眼神退退退 1024×1024 Space Program 方海报](store/square-poster-1024.jpg)
+
+![眼神退退退 1024×1024 应用图标](store/icon-1024.jpg)
+
+以上海报与详情图中的游戏画面是按 `BlobArt.kt` 同一套扁平语法绘制的品牌插画，不是真机截图。正式提交前需在 PICO Space Pro 上采集真实画面，按下列截图位替换 `detail-1.jpg` 并新增 `detail-2.jpg` … `detail-7.jpg`（统一导出 2560×1440 JPG、每张 ≤5 MiB，共 1–7 张）：
+
+| 截图位 | 建议画面 | 目标路径 | 状态 |
+| --- | --- | --- | --- |
+| 1 | 主菜单与三档难度选择 | `store/detail-1.jpg`（替换现有插画） | 待真机截取 |
+| 2 | 注视团子蓄力环填满 + 捏合击退钩子帧 | `store/detail-2.jpg` | 待真机截取 |
+| 3 | 五种烦恼团子波次与连击横幅 | `store/detail-3.jpg` | 待真机截取 |
+| 4 | 满屏能量大招清屏 | `store/detail-4.jpg` | 待真机截取 |
+| 5 | 结算卡（击退数/最高连击/称号/新成就）与分享图保存 | `store/detail-5.jpg` | 待真机截取 |
+| 6 | 独立第二窗口：排行榜与成就墙 | `store/detail-6.jpg` | 待真机截取 |
+| 7 | 设置侧栏：双语切换、无障碍与隐私入口 | `store/detail-7.jpg` | 待真机截取 |
+
+真机截图由设备所有者在空闲窗口执行；本仓库的物料准备过程不对正在使用的头显执行任何 adb 写操作，真机走查清单见 [docs/SPEC.md](docs/SPEC.md) §15。
+
 ## 环境要求
 
 - JDK 21（本机验证）；云端 Vibe Lab 构建使用 JDK 17（字节码目标 ≤17）。

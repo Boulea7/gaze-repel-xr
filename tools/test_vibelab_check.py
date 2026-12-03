@@ -662,7 +662,7 @@ app:
         )
         self.assertEqual(d["build"]["features"], ["controller_support"])
         self.assertTrue(d["app"]["description"].startswith("【PICO Space Program 参赛作品】"))
-        self.assertEqual(d["build"]["ai_model"], "Claude Opus 5.5")
+        self.assertEqual(d["build"]["ai_model"], "Claude（Haiku 与 Opus 混合）")
         self.assertEqual(d["spatial"]["containers"][0]["id"], "MainPlanarWindow")
         self.assertEqual(d["spatial"]["containers"][1]["id"], "GazeRepelHall")
 
