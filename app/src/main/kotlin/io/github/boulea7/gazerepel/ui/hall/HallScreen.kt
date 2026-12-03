@@ -60,8 +60,6 @@ import io.github.boulea7.gazerepel.ui.game.drawBlobMark
 fun HallScreen(bundle: Bundle?) {
     val app = GameApp.shared
     val copy = GazeStrings.forLocale(app.settings.locale)
-    val fontMultiplier = app.settings.fontScale.multiplier
-    val opaque = app.settings.reduceTransparency
     val navigator = LocalSpatialNavigator.current
     val haptic = rememberSpatialHapticFeedback()
     val audio = rememberGameAudioPlayer()
@@ -91,6 +89,44 @@ fun HallScreen(bundle: Bundle?) {
 
     LaunchedEffect(bundle) { applyHallBundle(bundle) }
     LaunchedEffect(Unit) { app.refreshData() }
+
+    HallScreenContent(
+        copy = copy,
+        onClose = {
+            feedback.uiClick()
+            closeGazeHall(navigator)
+        },
+        onSelectTab = { tab ->
+            feedback.uiClick()
+            app.selectHallTab(tab)
+        },
+        onSelectDifficulty = { difficulty ->
+            feedback.uiClick()
+            app.selectHallDifficulty(difficulty)
+        },
+        onRetry = { app.refreshData() },
+    )
+}
+
+/**
+ * Inner content of the independent `GazeRepelHall` Planar window: header +
+ * close, the tab/difficulty segmented controls, the leaderboard pane or the
+ * achievement grid and the lifetime-totals footer. It reads the shared
+ * [GameApp] state exactly like the production tree but needs no Spatial
+ * navigator / haptic / audio hosts, so the JVM screenshot tests render this
+ * composable with a repository-seeded [GameApp] and empty action lambdas.
+ */
+@Composable
+internal fun HallScreenContent(
+    copy: GazeCopy,
+    onClose: () -> Unit,
+    onSelectTab: (HallTab) -> Unit,
+    onSelectDifficulty: (io.github.boulea7.gazerepel.core.Difficulty) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val app = GameApp.shared
+    val fontMultiplier = app.settings.fontScale.multiplier
+    val opaque = app.settings.reduceTransparency
 
     Column(
         modifier = Modifier
@@ -123,10 +159,7 @@ fun HallScreen(bundle: Bundle?) {
             }
             GazeGlassButton(
                 text = copy.hallClose,
-                onClick = {
-                    feedback.uiClick()
-                    closeGazeHall(navigator)
-                },
+                onClick = onClose,
                 fontMultiplier = fontMultiplier,
             )
         }
@@ -137,10 +170,7 @@ fun HallScreen(bundle: Bundle?) {
                 HallTab.ACHIEVEMENTS to copy.hallTabAchievements,
             ),
             selected = app.hallTab,
-            onSelect = { tab ->
-                feedback.uiClick()
-                app.selectHallTab(tab)
-            },
+            onSelect = onSelectTab,
             fontMultiplier = fontMultiplier,
             contentDescription = copy.hallTitle,
         )
@@ -150,10 +180,7 @@ fun HallScreen(bundle: Bundle?) {
                 options = io.github.boulea7.gazerepel.core.Difficulty.entries
                     .map { it to copy.difficultyNames[it].orEmpty() },
                 selected = app.hallDifficulty,
-                onSelect = { d ->
-                    feedback.uiClick()
-                    app.selectHallDifficulty(d)
-                },
+                onSelect = onSelectDifficulty,
                 fontMultiplier = fontMultiplier,
                 contentDescription = copy.hallTabLeaderboard,
             )
@@ -166,14 +193,11 @@ fun HallScreen(bundle: Bundle?) {
                     body = copy.hallErrorBody,
                     modifier = Modifier.fillMaxSize(),
                     retryLabel = copy.retryButton,
-                    onRetry = { app.refreshData() },
+                    onRetry = onRetry,
                     fontMultiplier = fontMultiplier,
                 )
             } else if (app.hallTab == HallTab.LEADERBOARD) {
-                LeaderboardPane(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque, onClose = {
-                    feedback.uiClick()
-                    closeGazeHall(navigator)
-                })
+                LeaderboardPane(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque, onClose = onClose)
             } else {
                 AchievementWall(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
             }

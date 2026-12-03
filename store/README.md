@@ -9,10 +9,21 @@ and `data/ShareCardRenderer.kt`), generated offline by the Pillow pipeline in
 No vibelab-starter / Hello Space template imagery remains in the shipped
 materials.
 
+`screens/real-*.png` are a separate, reproducible asset set: real Compose
+screens (start page, playing state in zh/en with the charge ring and combo
+banner, settlement card, and both Hall tabs) rendered on the JVM with
+Roborazzi + Robolectric from the production composables and sample state. See
+[Regenerate the real Compose screens on the JVM](#regenerate-the-real-compose-screens-on-the-jvm)
+for the one-command regeneration and the dimension table.
+
 The one remaining owner action before submission is replacing the illustrated
 `detail-1.jpg` (and adding `detail-2.jpg` … `detail-7.jpg`) with real PICO Space
-Pro headset captures; the current detail image is a branded illustration of the
-settlement card, not a device screenshot.
+Pro headset captures at the exact 2560×1440 spec; the current detail image is a
+branded illustration of the settlement card, not a device screenshot. The JVM
+renders in `screens/` are real UI but at the panel's dp-derived pixel sizes
+(2240×1360 / 1920×1440), so they are the reproducible store-screen source and
+can be upscaled/composited into the 2560×1440 detail JPGs rather than replacing
+the headset-capture checklist below.
 
 ## Specs (from `../docs/VIBELAB_RULES.md`, evidence 2026-12-04)
 
@@ -84,6 +95,84 @@ touches or clips at the card border and the face stays readable at 96 px.
 The earlier orbit ring + white rounded plate double frame was removed; the
 R1001 opaque circle background (`layer_0`, warm white → `#E9E2F5` with the
 terracotta ambient glow) is unchanged.
+
+## Regenerate the real Compose screens on the JVM
+
+`store/screens/real-*.png` are **true renders of the app's actual Compose UI**,
+not illustrations and not hierarchy diagrams: the screenshot tests
+(`app/src/test/kotlin/io/github/boulea7/gazerepel/screenshot/`) host the
+extracted inner content composables under Robolectric with NATIVE Skia graphics
+(`app/src/test/resources/robolectric.properties` sets `graphicsMode=NATIVE`;
+without it Roborazzi silently outputs its hierarchy-dump visualization) and
+rasterize them with Roborazzi.
+
+The Spatial SDK panel/scene hosts (`DefaultWindowContainer` /
+`WindowContainer`, `Augment`, `Subwindow`, the spatial navigator and the
+haptic/audio CompositionLocals) do not exist on the JVM, so each window's inner
+tree was extracted into an `internal` composable with the production call site
+wiring unchanged: `HomeScreenContent` (plus the shared `GazeBottomCapsuleContent`),
+`GamePlayingContent` (plus `GazeBottomCapsuleContent`), `SettlementCard` (already
+standalone) and `HallScreenContent`. The tests feed those trees real sample
+state through the repository's own pipeline — the playing shot drives a real
+`GameEngine` with the deterministic `WaveDirector` seed plan (countdown → wave
+spawn → five real `repel()` calls producing the `ComboMilestone(5)` banner →
+hover lock with the real 120 ms debounce / 600 ms charge integration to a
+~68% ring), and the settlement/Hall shots record seeded rounds through a real
+`GameRepository` over a temp directory (`recordRound` runs CoreJson
+encode/decode, leaderboard trimming and the 12 achievements evaluation). All
+action callbacks are empty lambdas; no UI was deleted or replaced for
+rendering.
+
+Screenshot-only dependencies (`gradle/libs.versions.toml`, all
+`testImplementation`, never packaged into the APK):
+
+- Roborazzi + roborazzi-compose **1.49.0** (the 1.8x line ships Kotlin 2.3
+  metadata that this repo's Kotlin 2.1.20 compiler cannot read; 1.49.0 is the
+  newest compatible line with `captureRoboImage { Compose }`)
+- Robolectric **4.18.1** (android-all SDK 35 / Android 15 runtime)
+- androidx.test:core **1.6.1**
+
+The Test tasks add the JDK 21 `--add-opens` flags for `java.base/java.io`,
+`java.base/java.lang` and `java.base/java.util`, and
+`testOptions.unitTests.isIncludeAndroidResources = true`. PNG dimensions are
+asserted by parsing the IHDR chunk (BitmapFactory trips Robolectric's
+FileDescriptor interceptor on JDK 21).
+
+```sh
+# Render only the store-screen tests and write the PNGs straight into
+# store/screens/ (the :app:recordStoreScreens task). The first resolution needs
+# the network once; afterwards add --offline.
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --no-daemon :app:recordStoreScreens
+
+# Equivalent offline verification of the whole module (also runs the 7
+# screenshot tests; their PNGs land under app/build/store-screens/):
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --offline assembleDebug testDebugUnitTest
+```
+
+Panel sizes are read from the real configuration: the main Planar window is
+`1120x680 dp` (`AndroidManifest.xml` meta `pico.spatial.windowcontainer.defaultsize`),
+the independent Hall window is `960x720 dp` (`Main.kt`
+`WindowContainerSize(960.dp, 720.dp)`). The tests use `xhdpi` qualifiers
+(density 2.0), so dp sizes render at exactly 2× pixels.
+
+| File | Size (px) | Screen / sample state |
+| --- | --- | --- |
+| `store/screens/real-home-zh.png` | 2240×1360 | Start page, Chinese default: brand mark/wordmark, tagline, Normal difficulty selected, 开始一局 CTA, Hall/Settings entries, bottom status capsule |
+| `store/screens/real-home-en.png` | 2240×1360 | Same start page in full English (`Start round`, `Leaderboard & Awards`, `Settings`, `中文` toggle) |
+| `store/screens/real-game-playing-zh.png` | 2240×1360 | Playing: overlapping two-wave field of all five blob types, Monday blob locked with a ~68% charge ring, `连击 ×5` pill and `手感来了 +100` milestone banner, HUD/calm/energy and the target capsule |
+| `store/screens/real-game-playing-en.png` | 2240×1360 | Identical deterministic playing state in English (`Combo ×5`, `In the Groove +100`, `Target: Monday Meeting Blob 68%`, `Ultimate 70%`) |
+| `store/screens/real-settlement-zh.png` | 2240×1360 | Settlement card over the dimmed stage: 时间到 + 新纪录 badges, `精神状态良好` title, score 2860, 3×2 stats (14 repelled / max combo 10 / 10 perfect / 2 missed / 75 s / 0 ultimates) and the four fixed actions |
+| `store/screens/real-hall-leaderboard-zh.png` | 1920×1440 | Hall window, 排行榜 tab on 标准: seven seeded Normal rows with real titles/scores/dates, colored rank badges, column headers and lifetime totals (13 rounds / 99 repels / 1 ultimate / 0 shares) |
+| `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: the 12-definition grid with the tuned 7/12 unlocked mix (green check + unlock date) and grey locked tiles |
+
+These JVM renders need no headset and no adb; they are reproducible on any
+machine with the JDK 21 / Android SDK environment above. They can be composited
+into the marketing JPGs with the Pillow pipeline (`tools/make_brand_art.py` /
+`tools/make_poster.py`) or used directly as store detail images.
 
 ## Real-device screenshots (owner follow-up)
 

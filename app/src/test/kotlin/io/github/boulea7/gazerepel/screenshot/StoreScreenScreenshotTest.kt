@@ -1,0 +1,264 @@
+package io.github.boulea7.gazerepel.screenshot
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.boulea7.gazerepel.core.Difficulty
+import io.github.boulea7.gazerepel.core.LocaleTag
+import io.github.boulea7.gazerepel.i18n.GazeStrings
+import io.github.boulea7.gazerepel.state.HallTab
+import io.github.boulea7.gazerepel.tokens.GazeTokens
+import io.github.boulea7.gazerepel.ui.GazeBottomCapsuleContent
+import io.github.boulea7.gazerepel.ui.game.GameCanvas
+import io.github.boulea7.gazerepel.ui.game.GamePlayingContent
+import io.github.boulea7.gazerepel.ui.game.SettlementCard
+import io.github.boulea7.gazerepel.ui.hall.HallScreenContent
+import io.github.boulea7.gazerepel.ui.home.HomeScreenContent
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+
+/**
+ * Renders the app's REAL Compose window content on the JVM (Robolectric NATIVE
+ * graphics + Roborazzi) and writes the store screenshots to the directory in
+ * the `store.screens.dir` system property (set by the Gradle test tasks):
+ *
+ *   real-home-zh.png               main 1120x680dp, HOME with the bottom status capsule
+ *   real-home-en.png               same HOME in English
+ *   real-game-playing-zh.png       main 1120x680dp, overlapping wave + ~68% charge ring + combo banner
+ *   real-game-playing-en.png       same playing state in English
+ *   real-settlement-zh.png         main 1120x680dp, settlement card over the dimmed stage
+ *   real-hall-leaderboard-zh.png   Hall 960x720dp, NORMAL Top10 seeded through the repository
+ *   real-hall-achievements-zh.png  Hall 960x720dp, achievement wall with unlocked + locked tiles
+ *
+ * The Spatial SDK panel/scene hosts (`DefaultWindowContainer`, `WindowContainer`,
+ * `Augment`, `Subwindow`, navigator/haptic/audio CompositionLocals) are
+ * intentionally not rendered; the tests target the extracted inner content
+ * composables ([HomeScreenContent] + [GazeBottomCapsuleContent],
+ * [GamePlayingContent] + [GazeBottomCapsuleContent], [SettlementCard],
+ * [HallScreenContent]) — the exact trees inside the Spatial panels. Panel sizes
+ * come from the AndroidManifest meta-data (main 1120x680dp) and `Main.kt`
+ * (Hall 960x720dp) at xhdpi (density 2.0 -> e.g. 2240x1360 px).
+ *
+ * Run via `./gradlew :app:recordStoreScreens` to write directly into
+ * store/screens/.
+ */
+@RunWith(RobolectricTestRunner::class)
+class StoreScreenScreenshotTest {
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realHomeChinese() {
+        StoreScreenFixtures.configureSharedSettings(LocaleTag.ZH)
+        captureStorePng("real-home-zh.png") { HomeCaptureHost(LocaleTag.ZH) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realHomeEnglish() {
+        StoreScreenFixtures.configureSharedSettings(LocaleTag.EN)
+        captureStorePng("real-home-en.png") { HomeCaptureHost(LocaleTag.EN) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realGamePlayingChinese() {
+        val sample = StoreScreenFixtures.playingSample(LocaleTag.ZH)
+        captureStorePng("real-game-playing-zh.png") { GameCaptureHost(sample) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realGamePlayingEnglish() {
+        val sample = StoreScreenFixtures.playingSample(LocaleTag.EN)
+        captureStorePng("real-game-playing-en.png") { GameCaptureHost(sample) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realSettlementChinese() {
+        val sample = StoreScreenFixtures.settlementSample(LocaleTag.ZH)
+        captureStorePng("real-settlement-zh.png") { SettlementCaptureHost(sample) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.HALL_QUALIFIERS, application = Application::class)
+    fun realHallLeaderboardChinese() {
+        StoreScreenFixtures.hallSample(HallTab.LEADERBOARD, Difficulty.NORMAL, LocaleTag.ZH)
+        captureStorePng("real-hall-leaderboard-zh.png") { HallCaptureHost(LocaleTag.ZH) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.HALL_QUALIFIERS, application = Application::class)
+    fun realHallAchievementsChinese() {
+        StoreScreenFixtures.hallSample(HallTab.ACHIEVEMENTS, Difficulty.NORMAL, LocaleTag.ZH)
+        captureStorePng("real-hall-achievements-zh.png") { HallCaptureHost(LocaleTag.ZH) }
+    }
+
+    private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
+        val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
+        dir.mkdirs()
+        val out = File(dir, fileName)
+        // roborazzi.test.record=true is set by the Gradle Test tasks; without
+        // it Roborazzi defaults to task type None and silently no-ops.
+        captureRoboImage(out.absolutePath) { content() }
+
+        assertTrue("screenshot was not written: ${out.absolutePath}", out.exists())
+        assertTrue("screenshot too small: ${out.absolutePath} (${out.length()} bytes)", out.length() > 30_000)
+        // Read dimensions straight from the PNG IHDR chunk. BitmapFactory.decodeFile
+        // trips Robolectric's FileDescriptor interceptor on JDK 21 module access.
+        val (width, height) = readPngDimensions(out)
+        assertTrue("screenshot has no decodable dimensions: ${out.absolutePath}", width > 0 && height > 0)
+        println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+    }
+
+    /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
+    private fun readPngDimensions(png: File): Pair<Int, Int> {
+        DataInputStream(FileInputStream(png)).use { input ->
+            val signature = ByteArray(8)
+            input.readFully(signature)
+            check(signature.contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+            )) {
+                "not a PNG: ${png.absolutePath}"
+            }
+            input.readInt() // IHDR chunk length
+            val type = ByteArray(4)
+            input.readFully(type)
+            check(type.contentEquals("IHDR".toByteArray())) { "missing IHDR: ${png.absolutePath}" }
+            val width = input.readInt()
+            val height = input.readInt()
+            return width to height
+        }
+    }
+
+    @Composable
+    private fun HomeCaptureHost(locale: LocaleTag) {
+        val copy = GazeStrings.forLocale(locale)
+        // Warm paper backdrop standing in for the MainPlanarWindow material
+        // background behind the inset glass window card.
+        Box(modifier = Modifier.fillMaxSize().background(GazeTokens.Paper)) {
+            HomeScreenContent(
+                copy = copy,
+                onStart = { },
+                onOpenHall = { },
+                onOpenSettings = { },
+                onSelectDifficulty = { },
+            )
+            // The production capsule is hosted by the Spatial Bottom Augment;
+            // render the exact capsule content as a bottom-aligned overlay.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+            ) {
+                GazeBottomCapsuleContent(
+                    copy = copy,
+                    fontMultiplier = 1f,
+                    opaque = false,
+                    hud = null,
+                    onToggleLocale = { },
+                    onOpenSettings = { },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun GameCaptureHost(sample: PlayingSample) {
+        val copy = GazeStrings.forLocale(sample.locale)
+        var stageSize by remember { mutableStateOf(Size.Zero) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            GamePlayingContent(
+                session = sample.session,
+                fx = sample.fx,
+                copy = copy,
+                fontMultiplier = 1f,
+                reducedMotion = true,
+                stageSize = stageSize,
+                frameTick = 1L,
+                onStageSizeChanged = { stageSize = it },
+                onOpenHall = { },
+                onPause = { },
+                onRepel = { },
+                onUltimateClick = { },
+            )
+            // Real bottom status capsule (target charge + ultimate energy).
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
+            ) {
+                GazeBottomCapsuleContent(
+                    copy = copy,
+                    fontMultiplier = 1f,
+                    opaque = false,
+                    hud = sample.session.hud,
+                    onToggleLocale = { },
+                    onOpenSettings = { },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun SettlementCaptureHost(sample: SettlementSample) {
+        val copy = GazeStrings.forLocale(LocaleTag.ZH)
+        Box(modifier = Modifier.fillMaxSize()) {
+            // The settled stage behind the modal scrim (same GameCanvas tree
+            // GameScreen keeps mounted under the SettlementCard).
+            GameCanvas(
+                engine = sample.backdrop.session.engine,
+                fx = sample.backdrop.fx,
+                frameTick = 1L,
+                reducedMotion = true,
+                onSizeChanged = { },
+                modifier = Modifier.fillMaxSize(),
+            )
+            SettlementCard(
+                recorded = sample.recorded,
+                isNewRecord = sample.isNewRecord,
+                copy = copy,
+                fontMultiplier = 1f,
+                shareBusy = false,
+                onSaveShare = { },
+                onReplay = { },
+                onViewHall = { },
+                onHome = { },
+            )
+        }
+    }
+
+    @Composable
+    private fun HallCaptureHost(locale: LocaleTag) {
+        val copy = GazeStrings.forLocale(locale)
+        // Warm paper backdrop for the 24dp outer margin around the Hall glass card
+        // (the real WindowContainer has enableMaterialBackground = true).
+        Box(modifier = Modifier.fillMaxSize().background(GazeTokens.Paper)) {
+            HallScreenContent(
+                copy = copy,
+                onClose = { },
+                onSelectTab = { },
+                onSelectDifficulty = { },
+                onRetry = { },
+            )
+        }
+    }
+}

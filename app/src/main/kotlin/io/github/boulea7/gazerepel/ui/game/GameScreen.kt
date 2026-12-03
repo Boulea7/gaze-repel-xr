@@ -178,7 +178,7 @@ fun GameScreen(
                 phase == GamePhase.PLAYING ||
                 (phase == GamePhase.SETTLED && (fxWasBusy || fxBusy))
             if (phaseChanged || animating) {
-                session.publishHud(buildHud(engine))
+                session.publishHud(buildGameHud(engine))
                 frameTick += 1L
                 lastPublishedPhase = phase
             }
@@ -197,70 +197,41 @@ fun GameScreen(
                 app.handleGameKeyCode(native.keyCode)
             },
     ) {
-        GameCanvas(
-            engine = engine,
-            fx = fx,
-            frameTick = frameTick,
-            reducedMotion = reducedMotion,
-            onSizeChanged = { stageSize = it },
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        BlobHitLayer(
+        // The persistent playing stack (stage canvas, hit layer, HUD top bar,
+        // milestone banner and ultimate button) is extracted as
+        // [GamePlayingContent] so the JVM screenshot tests render the exact same
+        // tree with a driven sample engine and empty action lambdas.
+        GamePlayingContent(
             session = session,
-            stageSize = stageSize,
-            onRepel = { blobId -> engine.repel(blobId) },
-        )
-
-        GameHudTopBar(
-            hud = session.hud,
+            fx = fx,
             copy = copy,
             fontMultiplier = fontMultiplier,
+            reducedMotion = reducedMotion,
+            stageSize = stageSize,
+            frameTick = frameTick,
+            onStageSizeChanged = { stageSize = it },
             onOpenHall = openHallFromGame,
             onPause = {
                 feedback.uiClick()
                 engine.pause()
                 feedback.pauseAudio()
             },
+            onRepel = { blobId -> engine.repel(blobId) },
+            onUltimateClick = {
+                // The engine already no-ops an empty field without
+                // spending energy; give gaze/click users explicit hint.
+                if (engine.activeBlobCount() > 0) {
+                    engine.activateUltimate()
+                } else {
+                    app.showToast(copy.ultimateNoTargets)
+                }
+            },
         )
-
-        // Milestone / go banner under the top bar.
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(modifier = Modifier.padding(top = 108.dp)) {
-                MilestoneBannerView(banner = fx.banner, copy = copy, fontMultiplier = fontMultiplier)
-            }
-        }
 
         // Countdown.
         if (session.hud.phase == GamePhase.COUNTDOWN) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CountdownOverlay(second = session.hud.countdownSecond, copy = copy, fontMultiplier = fontMultiplier)
-            }
-        }
-
-        // Ultimate button above the bottom Augment capsule reserve.
-        if (session.hud.phase == GamePhase.PLAYING) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 96.dp),
-            ) {
-                UltimateButton(
-                    ready = session.hud.ultimateReady,
-                    screenFull = session.hud.screenFull,
-                    reducedMotion = reducedMotion,
-                    onClick = {
-                        // The engine already no-ops an empty field without
-                        // spending energy; give gaze/click users explicit hint.
-                        if (engine.activeBlobCount() > 0) {
-                            engine.activateUltimate()
-                        } else {
-                            app.showToast(copy.ultimateNoTargets)
-                        }
-                    },
-                    copy = copy,
-                    fontMultiplier = fontMultiplier,
-                )
             }
         }
 
@@ -343,7 +314,84 @@ fun GameScreen(
     }
 }
 
-private fun buildHud(engine: io.github.boulea7.gazerepel.core.GameEngine): HudSnapshot {
+/**
+ * The persistent in-round render stack extracted from [GameScreen]: the
+ * [GameCanvas] world, the transparent [BlobHitLayer], the [GameHudTopBar], the
+ * milestone/go banner and the bottom [UltimateButton]. It contains no frame
+ * loop, navigator or Spatial locals, so the JVM screenshot tests can host the
+ * exact production tree with a driven [RoundSession] and empty actions.
+ * Countdown / pause / settlement overlays stay in [GameScreen] (and the
+ * settlement card is rendered directly by its own screenshot host).
+ */
+@Composable
+internal fun GamePlayingContent(
+    session: RoundSession,
+    fx: FxState,
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    reducedMotion: Boolean,
+    stageSize: Size,
+    frameTick: Long,
+    onStageSizeChanged: (Size) -> Unit,
+    onOpenHall: () -> Unit,
+    onPause: () -> Unit,
+    onRepel: (Long) -> Unit,
+    onUltimateClick: () -> Unit,
+) {
+    val engine = session.engine
+    Box(modifier = Modifier.fillMaxSize()) {
+        GameCanvas(
+            engine = engine,
+            fx = fx,
+            frameTick = frameTick,
+            reducedMotion = reducedMotion,
+            onSizeChanged = onStageSizeChanged,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        BlobHitLayer(
+            session = session,
+            stageSize = stageSize,
+            onRepel = onRepel,
+        )
+
+        GameHudTopBar(
+            hud = session.hud,
+            copy = copy,
+            fontMultiplier = fontMultiplier,
+            onOpenHall = onOpenHall,
+            onPause = onPause,
+        )
+
+        // Milestone / go banner under the top bar.
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(modifier = Modifier.padding(top = 108.dp)) {
+                MilestoneBannerView(banner = fx.banner, copy = copy, fontMultiplier = fontMultiplier)
+            }
+        }
+
+        // Ultimate button above the bottom Augment capsule reserve.
+        if (session.hud.phase == GamePhase.PLAYING) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp),
+            ) {
+                UltimateButton(
+                    ready = session.hud.ultimateReady,
+                    screenFull = session.hud.screenFull,
+                    reducedMotion = reducedMotion,
+                    onClick = onUltimateClick,
+                    copy = copy,
+                    fontMultiplier = fontMultiplier,
+                )
+            }
+        }
+    }
+}
+
+/** Builds the immutable HUD snapshot published each simulation frame. */
+internal fun buildGameHud(engine: io.github.boulea7.gazerepel.core.GameEngine): HudSnapshot {
     val targeted = engine.allBlobs().firstOrNull { it.state == BlobState.TARGETED }
     return HudSnapshot(
         phase = engine.phase,

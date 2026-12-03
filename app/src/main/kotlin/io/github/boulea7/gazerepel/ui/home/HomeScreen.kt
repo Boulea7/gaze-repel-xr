@@ -43,6 +43,10 @@ import io.github.boulea7.gazerepel.ui.game.drawBlobMark
  * three-tier difficulty segmented control (selected = raised white capsule +
  * accent dot, not color-only), the primary start button and the Hall / Settings
  * entries, plus the three input-equivalence hints.
+ *
+ * The Spatial host wiring (feedback facade + the [GameApp] controller) stays
+ * here; the exact panel content tree is [HomeScreenContent], which the JVM
+ * screenshot tests render with seeded sample state and empty action lambdas.
  */
 @Composable
 fun HomeScreen(
@@ -51,6 +55,42 @@ fun HomeScreen(
     onStart: () -> Unit,
     onOpenHall: () -> Unit,
     onOpenSettings: () -> Unit,
+) {
+    val app = GameApp.shared
+    HomeScreenContent(
+        copy = copy,
+        onStart = {
+            feedback.uiConfirm()
+            onStart()
+        },
+        onOpenHall = {
+            feedback.uiClick()
+            onOpenHall()
+        },
+        onOpenSettings = {
+            feedback.uiClick()
+            onOpenSettings()
+        },
+        onSelectDifficulty = { d ->
+            feedback.uiClick()
+            app.updateSettings { it.copy(defaultDifficulty = d) }
+        },
+    )
+}
+
+/**
+ * Inner content of the main Planar window's HOME state. Reads the shared
+ * [GameApp] settings (font scale / transparency / default difficulty) exactly
+ * like the production tree; all actions are plain lambdas so the same tree can
+ * be rendered on the JVM without the Spatial input/feedback hosts.
+ */
+@Composable
+internal fun HomeScreenContent(
+    copy: GazeCopy,
+    onStart: () -> Unit,
+    onOpenHall: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSelectDifficulty: (Difficulty) -> Unit,
 ) {
     val app = GameApp.shared
     val fontMultiplier = app.settings.fontScale.multiplier
@@ -115,10 +155,7 @@ fun HomeScreen(
             GazeSegmented(
                 options = Difficulty.entries.map { it to copy.difficultyNames[it].orEmpty() },
                 selected = app.settings.defaultDifficulty,
-                onSelect = { d ->
-                    feedback.uiClick()
-                    app.updateSettings { it.copy(defaultDifficulty = d) }
-                },
+                onSelect = { d -> onSelectDifficulty(d) },
                 fontMultiplier = fontMultiplier,
                 contentDescription = copy.difficultySection,
             )
@@ -134,10 +171,7 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
             GazePrimaryButton(
                 text = copy.startButton,
-                onClick = {
-                    feedback.uiConfirm()
-                    onStart()
-                },
+                onClick = onStart,
                 modifier = Modifier.fillMaxWidth(),
                 fontMultiplier = fontMultiplier,
             )
@@ -147,10 +181,7 @@ fun HomeScreen(
             ) {
                 GazeGlassButton(
                     text = copy.hallButton,
-                    onClick = {
-                        feedback.uiClick()
-                        onOpenHall()
-                    },
+                    onClick = onOpenHall,
                     modifier = Modifier.weight(1f),
                     leadingIcon = PicoIcons.Filled.Grid,
                     iconContentDescription = null,
@@ -158,10 +189,7 @@ fun HomeScreen(
                 )
                 GazeGlassButton(
                     text = copy.settingsButton,
-                    onClick = {
-                        feedback.uiClick()
-                        onOpenSettings()
-                    },
+                    onClick = onOpenSettings,
                     modifier = Modifier.weight(1f),
                     leadingIcon = PicoIcons.Filled.Gear,
                     iconContentDescription = null,
@@ -188,18 +216,21 @@ fun HomeScreen(
                     icon = PicoIcons.Filled.Hand,
                     text = copy.howToGaze,
                     fontMultiplier = fontMultiplier,
+                    opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
                 HowToHint(
                     icon = PicoIcons.Filled.Controller,
                     text = copy.howToPinch,
                     fontMultiplier = fontMultiplier,
+                    opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
                 HowToHint(
                     icon = PicoIcons.Filled.Keyboard,
                     text = copy.howToCombo,
                     fontMultiplier = fontMultiplier,
+                    opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -221,6 +252,7 @@ private fun HowToHint(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
     fontMultiplier: Float,
+    opaque: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -228,7 +260,7 @@ private fun HowToHint(
             .gazeGlassSurface(
                 shape = RoundedCornerShape(GazeTokens.RadiusRow),
                 fill = GazeTokens.GlassCard,
-                opaque = GameApp.shared.settings.reduceTransparency,
+                opaque = opaque,
             )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

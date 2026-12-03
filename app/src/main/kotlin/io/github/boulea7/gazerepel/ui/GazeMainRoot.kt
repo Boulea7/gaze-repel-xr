@@ -131,7 +131,6 @@ private fun GazeBottomAugment(
     val app = GameApp.shared
     val settings = app.settings
     val hud = app.session?.hud
-    val opaque = settings.reduceTransparency
 
     Augment(
         anchor = NormalizedPoint3D.Bottom,
@@ -139,124 +138,150 @@ private fun GazeBottomAugment(
         offset = DpOffset3D(x = 0.dp, y = (-24).dp, z = 24.dp),
         followViewpoints = followPoints,
         cornerRadius = GazeTokens.RadiusPill,
-        enableMaterialBackground = !opaque,
+        enableMaterialBackground = !settings.reduceTransparency,
     ) {
-        Row(
-            modifier = Modifier
-                .gazeGlassSurface(
-                    shape = RoundedCornerShape(GazeTokens.RadiusPill),
-                    fill = GazeTokens.GlassPill,
-                    opaque = opaque,
-                )
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (hud == null || hud.phase == GamePhase.HOME) {
+        GazeBottomCapsuleContent(
+            copy = copy,
+            fontMultiplier = fontMultiplier,
+            opaque = settings.reduceTransparency,
+            hud = hud,
+            onToggleLocale = {
+                feedback.uiClick()
+                app.updateSettings {
+                    it.copy(
+                        locale = if (it.locale == LocaleTag.ZH) LocaleTag.EN else LocaleTag.ZH,
+                    )
+                }
+            },
+            onOpenSettings = {
+                feedback.uiClick()
+                app.openSettings()
+            },
+        )
+    }
+}
+
+/**
+ * Exact inner Row of the bottom status capsule hosted by the Spatial
+ * [Augment]: the HOME status with the language/settings controls, the settled
+ * score line, or the live locked-target charge + ultimate energy while a round
+ * plays. Extracted from [GazeBottomAugment] so the JVM screenshot tests render
+ * the real capsule tree without the Augment / viewpoint CompositionLocals.
+ */
+@Composable
+internal fun GazeBottomCapsuleContent(
+    copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
+    fontMultiplier: Float,
+    opaque: Boolean,
+    hud: io.github.boulea7.gazerepel.state.HudSnapshot?,
+    onToggleLocale: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusPill),
+                fill = GazeTokens.GlassPill,
+                opaque = opaque,
+            )
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (hud == null || hud.phase == GamePhase.HOME) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(GazeTokens.Success),
+            )
+            Text(
+                text = copy.readyStatus,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightMedium,
+                color = GazeTokens.InkSecondary,
+            )
+            CapsuleButton(
+                text = copy.langToggleLabel,
+                container = GazeTokens.Accent,
+                content = GazeTokens.InkOnAccent,
+                fontMultiplier = fontMultiplier,
+                onClick = onToggleLocale,
+            )
+            CapsuleButton(
+                text = copy.settingsButton,
+                container = if (opaque) androidx.compose.ui.graphics.Color.White else GazeTokens.GlassCardHover,
+                content = GazeTokens.InkPrimary,
+                fontMultiplier = fontMultiplier,
+                onClick = onOpenSettings,
+            )
+        } else if (hud.phase == GamePhase.SETTLED) {
+            Text(
+                text = copy.settlementTitle,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkSecondary,
+            )
+            Text(
+                text = hud.score.toString(),
+                fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightBold,
+                color = GazeTokens.AccentStrong,
+            )
+        } else {
+            val lockedType = hud.lockedType
+            if (lockedType != null) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(12.dp)
                         .clip(CircleShape)
-                        .background(GazeTokens.Success),
+                        .background(GazeTokens.Blob.fill(lockedType)),
                 )
                 Text(
-                    text = copy.readyStatus,
-                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                    fontWeight = GazeTokens.WeightMedium,
-                    color = GazeTokens.InkSecondary,
-                )
-                CapsuleButton(
-                    text = copy.langToggleLabel,
-                    container = GazeTokens.Accent,
-                    content = GazeTokens.InkOnAccent,
-                    fontMultiplier = fontMultiplier,
-                    onClick = {
-                        feedback.uiClick()
-                        app.updateSettings {
-                            it.copy(
-                                locale = if (it.locale == LocaleTag.ZH) LocaleTag.EN else LocaleTag.ZH,
-                            )
-                        }
-                    },
-                )
-                CapsuleButton(
-                    text = copy.settingsButton,
-                    container = if (opaque) androidx.compose.ui.graphics.Color.White else GazeTokens.GlassCardHover,
-                    content = GazeTokens.InkPrimary,
-                    fontMultiplier = fontMultiplier,
-                    onClick = {
-                        feedback.uiClick()
-                        app.openSettings()
-                    },
-                )
-            } else if (hud.phase == GamePhase.SETTLED) {
-                Text(
-                    text = copy.settlementTitle,
+                    text = copy.targetLabel(GazeStrings.blobName(lockedType, GameApp.shared.settings.locale)),
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightSemiBold,
-                    color = GazeTokens.InkSecondary,
+                    color = GazeTokens.InkPrimary,
                 )
                 Text(
-                    text = hud.score.toString(),
-                    fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+                    text = "${(hud.lockedCharge * 100f).toInt()}%",
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightBold,
                     color = GazeTokens.AccentStrong,
                 )
             } else {
-                val lockedType = hud.lockedType
-                if (lockedType != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(GazeTokens.Blob.fill(lockedType)),
-                    )
-                    Text(
-                        text = copy.targetLabel(GazeStrings.blobName(lockedType, settings.locale)),
-                        fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                        fontWeight = GazeTokens.WeightSemiBold,
-                        color = GazeTokens.InkPrimary,
-                    )
-                    Text(
-                        text = "${(hud.lockedCharge * 100f).toInt()}%",
-                        fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                        fontWeight = GazeTokens.WeightBold,
-                        color = GazeTokens.AccentStrong,
-                    )
-                } else {
-                    Text(
-                        text = copy.gazeHint,
-                        fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                        fontWeight = GazeTokens.WeightMedium,
-                        color = GazeTokens.InkSecondary,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(width = 1.dp, height = 18.dp)
-                        .background(GazeTokens.HairlineStrong),
+                Text(
+                    text = copy.gazeHint,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightMedium,
+                    color = GazeTokens.InkSecondary,
                 )
-                if (hud.ultimateReady) {
-                    Icon(
-                        imageVector = GazeIcons.Bolt,
-                        contentDescription = null,
-                        tint = GazeTokens.Accent,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = copy.ultimateReady,
-                        fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                        fontWeight = GazeTokens.WeightSemiBold,
-                        color = GazeTokens.AccentStrong,
-                    )
-                } else {
-                    Text(
-                        text = copy.ultimateCharging(hud.energy),
-                        fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                        fontWeight = GazeTokens.WeightMedium,
-                        color = GazeTokens.InkMuted,
-                    )
-                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 1.dp, height = 18.dp)
+                    .background(GazeTokens.HairlineStrong),
+            )
+            if (hud.ultimateReady) {
+                Icon(
+                    imageVector = GazeIcons.Bolt,
+                    contentDescription = null,
+                    tint = GazeTokens.Accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = copy.ultimateReady,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightSemiBold,
+                    color = GazeTokens.AccentStrong,
+                )
+            } else {
+                Text(
+                    text = copy.ultimateCharging(hud.energy),
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightMedium,
+                    color = GazeTokens.InkMuted,
+                )
             }
         }
     }
