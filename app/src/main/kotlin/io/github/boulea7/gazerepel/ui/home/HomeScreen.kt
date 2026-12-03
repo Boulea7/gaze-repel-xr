@@ -1,0 +1,250 @@
+package io.github.boulea7.gazerepel.ui.home
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Controller
+import com.pico.spatial.ui.design.icons.filled.Hand
+import com.pico.spatial.ui.design.icons.filled.Keyboard
+import com.pico.spatial.ui.design.icons.filled.Grid
+import com.pico.spatial.ui.design.icons.filled.Gear
+import io.github.boulea7.gazerepel.core.Difficulty
+import io.github.boulea7.gazerepel.i18n.GazeCopy
+import io.github.boulea7.gazerepel.state.GameApp
+import io.github.boulea7.gazerepel.spatial.GameFeedback
+import io.github.boulea7.gazerepel.tokens.GazeTokens
+import io.github.boulea7.gazerepel.tokens.gazeGlassSurface
+import io.github.boulea7.gazerepel.tokens.scaledBy
+import io.github.boulea7.gazerepel.ui.components.GazeGlassButton
+import io.github.boulea7.gazerepel.ui.components.GazeHairline
+import io.github.boulea7.gazerepel.ui.components.GazePrimaryButton
+import io.github.boulea7.gazerepel.ui.components.GazeSegmented
+import io.github.boulea7.gazerepel.ui.game.drawBlobMark
+
+/**
+ * HOME main menu (SPEC §4.3 step 1): brand wordmark, one-line pitch, the
+ * three-tier difficulty segmented control (selected = raised white capsule +
+ * accent dot, not color-only), the primary start button and the Hall / Settings
+ * entries, plus the three input-equivalence hints.
+ */
+@Composable
+fun HomeScreen(
+    copy: GazeCopy,
+    feedback: GameFeedback,
+    onStart: () -> Unit,
+    onOpenHall: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val app = GameApp.shared
+    val fontMultiplier = app.settings.fontScale.multiplier
+    val opaque = app.settings.reduceTransparency
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(GazeTokens.WindowPadding)
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusWindow),
+                fill = GazeTokens.GlassWindow,
+                opaque = opaque,
+                elevation = 6.dp,
+            )
+            .padding(GazeTokens.WindowPadding)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(GazeTokens.SectionGap),
+    ) {
+        // Brand row with an original blob mark.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Canvas(modifier = Modifier.size(72.dp)) {
+                drawBlobMark(
+                    type = io.github.boulea7.gazerepel.core.BlobType.OVERTIME,
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    radius = size.minDimension * 0.44f,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = copy.brandWordmark,
+                    fontSize = GazeTokens.DisplaySize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightBold,
+                    color = GazeTokens.InkPrimary,
+                )
+                Text(
+                    text = copy.brandLatin,
+                    fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightSemiBold,
+                    color = GazeTokens.AccentStrong,
+                )
+            }
+        }
+
+        Text(
+            text = copy.homeTagline,
+            fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+            fontWeight = GazeTokens.WeightMedium,
+            color = GazeTokens.InkSecondary,
+        )
+
+        GazeHairline()
+
+        // Difficulty selection (persisted as the default difficulty).
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+            Text(
+                text = copy.difficultySection,
+                fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkPrimary,
+            )
+            GazeSegmented(
+                options = Difficulty.entries.map { it to copy.difficultyNames[it].orEmpty() },
+                selected = app.settings.defaultDifficulty,
+                onSelect = { d ->
+                    feedback.uiClick()
+                    app.updateSettings { it.copy(defaultDifficulty = d) }
+                },
+                fontMultiplier = fontMultiplier,
+                contentDescription = copy.difficultySection,
+            )
+            Text(
+                text = copy.difficultyDesc[app.settings.defaultDifficulty].orEmpty(),
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightRegular,
+                color = GazeTokens.InkMuted,
+            )
+        }
+
+        // Primary + secondary actions.
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+            GazePrimaryButton(
+                text = copy.startButton,
+                onClick = {
+                    feedback.uiConfirm()
+                    onStart()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                fontMultiplier = fontMultiplier,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
+            ) {
+                GazeGlassButton(
+                    text = copy.hallButton,
+                    onClick = {
+                        feedback.uiClick()
+                        onOpenHall()
+                    },
+                    modifier = Modifier.weight(1f),
+                    leadingIcon = PicoIcons.Filled.Grid,
+                    iconContentDescription = null,
+                    fontMultiplier = fontMultiplier,
+                )
+                GazeGlassButton(
+                    text = copy.settingsButton,
+                    onClick = {
+                        feedback.uiClick()
+                        onOpenSettings()
+                    },
+                    modifier = Modifier.weight(1f),
+                    leadingIcon = PicoIcons.Filled.Gear,
+                    iconContentDescription = null,
+                    fontMultiplier = fontMultiplier,
+                )
+            }
+        }
+
+        GazeHairline()
+
+        // How-to / multi-input equivalence.
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+            Text(
+                text = copy.howToTitle,
+                fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkPrimary,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
+            ) {
+                HowToHint(
+                    icon = PicoIcons.Filled.Hand,
+                    text = copy.howToGaze,
+                    fontMultiplier = fontMultiplier,
+                    modifier = Modifier.weight(1f),
+                )
+                HowToHint(
+                    icon = PicoIcons.Filled.Controller,
+                    text = copy.howToPinch,
+                    fontMultiplier = fontMultiplier,
+                    modifier = Modifier.weight(1f),
+                )
+                HowToHint(
+                    icon = PicoIcons.Filled.Keyboard,
+                    text = copy.howToCombo,
+                    fontMultiplier = fontMultiplier,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = copy.controllerFallbackHint,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightMedium,
+                color = GazeTokens.SuccessStrong,
+            )
+        }
+
+        // Reserve room for the bottom Augment capsule so it never covers content.
+        Box(modifier = Modifier.size(72.dp))
+    }
+}
+
+@Composable
+private fun HowToHint(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    fontMultiplier: Float,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                fill = GazeTokens.GlassCard,
+                opaque = GameApp.shared.settings.reduceTransparency,
+            )
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = GazeTokens.Accent,
+            modifier = Modifier.size(26.dp),
+        )
+        Text(
+            text = text,
+            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+            fontWeight = GazeTokens.WeightMedium,
+            color = GazeTokens.InkSecondary,
+        )
+    }
+}

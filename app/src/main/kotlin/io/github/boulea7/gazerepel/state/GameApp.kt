@@ -1,0 +1,319 @@
+package io.github.boulea7.gazerepel.state
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.boulea7.gazerepel.core.Difficulty
+import io.github.boulea7.gazerepel.core.GamePhase
+import io.github.boulea7.gazerepel.core.GameRepository
+import io.github.boulea7.gazerepel.core.Leaderboard
+import io.github.boulea7.gazerepel.core.Profile
+import io.github.boulea7.gazerepel.core.RecordedRound
+import io.github.boulea7.gazerepel.core.RoundResult
+import io.github.boulea7.gazerepel.core.Settings
+import io.github.boulea7.gazerepel.data.MediaStoreSaver
+import io.github.boulea7.gazerepel.data.SettingsStore
+import io.github.boulea7.gazerepel.data.ShareCardRenderer
+
+/** Tabs of the independent GazeRepelHall window. */
+enum class HallTab { LEADERBOARD, ACHIEVEMENTS }
+
+/** A transient toast rendered by the main window ToastHost. */
+data class ToastData(val id: Long, val message: String)
+
+/** Outcome of the background share-card save. */
+sealed interface ShareSaveOutcome {
+    data class Success(val newAchievementNames: List<String>) : ShareSaveOutcome
+    data object Failure : ShareSaveOutcome
+}
+
+/**
+ * Process-wide singleton state controller (SPEC §5 state sharing).
+ *
+ * All spatial containers run in the same process and Application; the main
+ * window and the independent `GazeRepelHall` WindowContainer read the same
+ * Compose state here, so a freshly settled round is visible in the Hall on the
+ * next recomposition. The singleton never holds an Activity/View; only the
+ * application context and the file-backed [GameRepository].
+ *
+ * The Android 13+ `OnBackInvokedCallback` in LaunchActivity delegates here; the
+ * active GameScreen registers [gameBackHandler] to implement the
+ * 设置层 → 暂停层 → 主菜单 → 退出 hierarchy.
+ */
+class GameApp {
+
+    lateinit var appContext: Context
+        private set
+
+    lateinit var repository: GameRepository
+        private set
+
+    private lateinit var settingsStore: SettingsStore
+
+    /** Persisted user settings, observed by every screen/window. */
+    var settings by mutableStateOf(Settings())
+        private set
+
+    /** Leaderboard + profile snapshots observed by the Hall and settlement. */
+    var board by mutableStateOf(Leaderboard())
+        private set
+
+    var profile by mutableStateOf(Profile())
+        private set
+
+    /** Non-null when local JSON loading failed after quarantine; Hall shows the error state. */
+    var dataError by mutableStateOf<String?>(null)
+        private set
+
+    /** The active round session; null on HOME. */
+    var session by mutableStateOf<RoundSession?>(null)
+        private set
+
+    /** The latest recorded settlement, shown by the settlement card. Cleared on start/home. */
+    var lastSettlement by mutableStateOf<RecordedRound?>(null)
+        private set
+
+    /** Whether the latest settled round is the #1 row of its difficulty board. */
+    var lastNewRecord by mutableStateOf(false)
+        private set
+
+    var shareBusy by mutableStateOf(false)
+        private set
+
+    var toast by mutableStateOf<ToastData?>(null)
+        private set
+
+    /** Right-side settings Subwindow of the main window. */
+    var settingsOpen by mutableStateOf(false)
+        private set
+
+    /** Hall selection state (source of truth for both the Bundle and live sync). */
+    var hallTab by mutableStateOf(HallTab.LEADERBOARD)
+        private set
+
+    var hallDifficulty by mutableStateOf(Difficulty.NORMAL)
+        private set
+
+    var hallOpen by mutableStateOf(false)
+        private set
+
+    /** Registered by the composed GameScreen; implements game-layer back routing. */
+    var gameBackHandler: (() -> Boolean)? = null
+
+    fun bootstrap(context: Context) {
+        if (::appContext.isInitialized) return
+        appContext = context.applicationContext
+        settingsStore = SettingsStore(
+            appContext.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE),
+        )
+        settings = settingsStore.load(appContext)
+        repository = GameRepository(appContext.filesDir)
+        refreshData()
+    }
+
+    fun updateSettings(transform: (Settings) -> Settings) {
+        val next = transform(settings)
+        settings = next
+        if (::settingsStore.isInitialized) settingsStore.save(next)
+    }
+
+    fun selectHallTab(tab: HallTab) {
+        hallTab = tab
+    }
+
+    fun selectHallDifficulty(difficulty: Difficulty) {
+        hallDifficulty = difficulty
+    }
+
+    fun markHallOpened() {
+        hallOpen = true
+    }
+
+    fun markHallClosed() {
+        hallOpen = false
+    }
+
+    fun openSettings() {
+        settingsOpen = true
+    }
+
+    fun closeSettings() {
+        settingsOpen = false
+    }
+
+    fun showToast(message: String) {
+        toast = ToastData(toastId++ , message)
+    }
+
+    fun clearToast(id: Long) {
+        if (toast?.id == id) toast = null
+    }
+
+    /** Starts a fresh round with a deterministic-ish per-round seed. */
+    fun startRound(difficulty: Difficulty = settings.defaultDifficulty) {
+        lastSettlement = null
+        lastNewRecord = false
+        toast = null
+        val seed = System.nanoTime() xor
+            (difficulty.ordinal.toLong() * 0x9E3779B9L)
+        session = RoundSession(
+            difficulty = difficulty,
+            seed = seed,
+        )
+    }
+
+    /** Leaves the active round back to HOME (drops the engine). */
+    fun exitToHome() {
+        session = null
+        lastSettlement = null
+        lastNewRecord = false
+        gameBackHandler = null
+    }
+
+    /** Records a settled round into JSON + observable state; returns the record. */
+    fun recordSettlement(result: RoundResult): RecordedRound {
+        val recorded = repository.recordRound(result)
+        board = recorded.leaderboard
+        profile = recorded.profile
+        lastSettlement = recorded
+        lastNewRecord = isTopRank(result)
+        return recorded
+    }
+
+    fun refreshData() {
+        if (!::repository.isInitialized) return
+        try {
+            board = repository.loadLeaderboard()
+            profile = repository.loadProfile()
+            dataError = null
+        } catch (t: Throwable) {
+            dataError = t.message ?: "storage unavailable"
+        }
+    }
+
+    /**
+     * Renders and saves the share card off the main thread (call from an IO
+     * dispatcher). Updates the share counter / achievements on success.
+     */
+    fun saveShareCard(result: RoundResult): ShareSaveOutcome {
+        if (shareBusy) return ShareSaveOutcome.Failure
+        shareBusy = true
+        return try {
+            val isNewRecord = isTopRank(result)
+            val bitmap = ShareCardRenderer.render(
+                result = result,
+                locale = settings.locale,
+                isNewRecord = isNewRecord,
+            )
+            val fileName = "GazeRepel_${result.sessionId.take(8)}.png"
+            val uri = MediaStoreSaver.saveShareCard(appContext, bitmap, fileName)
+            bitmap.recycle()
+            if (uri == null) {
+                ShareSaveOutcome.Failure
+            } else {
+                val recordedShare = repository.recordShareSaved()
+                profile = recordedShare.profile
+                ShareSaveOutcome.Success(
+                    newAchievementNames = recordedShare.newAchievements.map {
+                        if (settings.locale.id == "en") it.en else it.zh
+                    },
+                )
+            }
+        } catch (t: Throwable) {
+            ShareSaveOutcome.Failure
+        } finally {
+            shareBusy = false
+        }
+    }
+
+    /** True when the just-settled session is the #1 row of its difficulty board. */
+    private fun isTopRank(result: RoundResult): Boolean {
+        val top = board.entries
+            .filter { it.difficulty == result.difficulty }
+            .sortedWith(
+                compareByDescending<io.github.boulea7.gazerepel.core.ScoreEntry> { it.score }
+                    .thenByDescending { it.maxCombo }
+                    .thenBy { it.atEpochMs },
+            )
+            .take(Leaderboard.TOP_PER_DIFFICULTY)
+        return top.firstOrNull()?.id == result.sessionId
+    }
+
+    /**
+     * Back hierarchy (SPEC §4.2): settings layer first, then the active game
+     * layer (pause/resume/countdown/settled→home), then false so the Activity
+     * closes the app at HOME.
+     */
+    fun handleBackNavigation(): Boolean {
+        if (settingsOpen) {
+            closeSettings()
+            return true
+        }
+        val handler = gameBackHandler
+        if (handler != null) return handler()
+        return false
+    }
+
+    /**
+     * Keyboard / automation equivalent (SPEC §6): arrows/Tab-cycle the virtual
+     * crosshair among alive blobs, Space/Enter submit a repel, E/F release the
+     * ultimate. Routed both from the GameScreen `onKeyEvent` and from
+     * LaunchActivity.dispatchKeyEvent so `adb shell input keyevent` stability
+     * scripts drive the full loop. Returns true when the key was consumed.
+     */
+    fun handleGameKeyCode(keyCode: Int): Boolean {
+        val current = session ?: return false
+        val engine = current.engine
+        val live = engine.phase == GamePhase.PLAYING || engine.phase == GamePhase.COUNTDOWN
+        return when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_TAB -> {
+                if (live) {
+                    engine.cycleHoverTarget(forward = true)
+                    true
+                } else {
+                    false
+                }
+            }
+
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                if (live) {
+                    engine.cycleHoverTarget(forward = false)
+                    true
+                } else {
+                    false
+                }
+            }
+
+            android.view.KeyEvent.KEYCODE_SPACE,
+            android.view.KeyEvent.KEYCODE_ENTER -> {
+                if (engine.phase == GamePhase.PLAYING) {
+                    engine.repel()
+                    true
+                } else {
+                    false
+                }
+            }
+
+            android.view.KeyEvent.KEYCODE_E,
+            android.view.KeyEvent.KEYCODE_F -> {
+                if (engine.phase == GamePhase.PLAYING) {
+                    engine.activateUltimate()
+                    true
+                } else {
+                    false
+                }
+            }
+
+            else -> false
+        }
+    }
+
+    companion object {
+        val shared: GameApp = GameApp()
+        private var toastId: Long = 0L
+    }
+}

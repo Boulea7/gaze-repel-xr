@@ -1,0 +1,403 @@
+package io.github.boulea7.gazerepel.ui.game
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.github.boulea7.gazerepel.core.BlobState
+import io.github.boulea7.gazerepel.core.BlobType
+import io.github.boulea7.gazerepel.core.Difficulty
+import io.github.boulea7.gazerepel.core.GameEvent
+import io.github.boulea7.gazerepel.core.GamePhase
+import io.github.boulea7.gazerepel.core.GameRules
+import io.github.boulea7.gazerepel.i18n.GazeCopy
+import io.github.boulea7.gazerepel.i18n.GazeStrings
+import io.github.boulea7.gazerepel.state.GameApp
+import io.github.boulea7.gazerepel.state.HudSnapshot
+import io.github.boulea7.gazerepel.state.RoundSession
+import io.github.boulea7.gazerepel.spatial.GameFeedback
+import io.github.boulea7.gazerepel.ui.hall.openGazeHall
+import io.github.boulea7.gazerepel.state.HallTab
+import io.github.boulea7.gazerepel.tokens.GazeTokens
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+
+/**
+ * The full-screen game stage for one round (SPEC §4–§6):
+ *  - a fixed-step frame loop drives [io.github.boulea7.gazerepel.core.GameEngine]
+ *    with clamped dt and drains [GameEvent]s into haptics / CC0 audio / FX;
+ *  - [GameCanvas] renders the world and [BlobHitLayer] provides gaze/ray/pinch
+ *    hit boxes;
+ *  - HUD, countdown, milestone banner, ultimate button, pause and settlement
+ *    overlays;
+ *  - keyboard equivalence (arrows cycle the virtual crosshair, Space/Enter
+ *    repel, E/F ultimate) and the Activity back hierarchy via GameApp.
+ */
+@Composable
+fun GameScreen(
+    session: RoundSession,
+    feedback: GameFeedback,
+    onExitHome: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val app = GameApp.shared
+    val engine = session.engine
+    val copy = GazeStrings.forLocale(app.settings.locale)
+    val fontMultiplier = app.settings.fontScale.multiplier
+    val reducedMotion = app.settings.reducedMotion
+    val navigator = LocalSpatialNavigator.current
+    val scope = rememberCoroutineScope()
+
+    val fx = remember(engine) { FxState() }
+    var stageSize by remember(engine) { mutableStateOf(Size.Zero) }
+    var frameTick by remember(engine) { mutableLongStateOf(0L) }
+
+    // Register the game-layer back handler (settings layer is handled by GameApp first).
+    DisposableEffect(engine) {
+        val handler: () -> Boolean = {
+            when (engine.phase) {
+                GamePhase.PLAYING -> {
+                    engine.pause()
+                    feedback.pauseAudio()
+                    true
+                }
+
+                GamePhase.PAUSED -> {
+                    engine.resume()
+                    feedback.resumeAudio()
+                    true
+                }
+
+                GamePhase.COUNTDOWN, GamePhase.SETTLED -> {
+                    onExitHome()
+                    true
+                }
+
+                GamePhase.HOME -> false
+            }
+        }
+        app.gameBackHandler = handler
+        onDispose {
+            if (app.gameBackHandler === handler) app.gameBackHandler = null
+        }
+    }
+
+    // Key events are routed at the Activity boundary (LaunchActivity.dispatchKeyEvent)
+    // so the keyboard / adb automation path works without stealing focus on open
+    // (spatial-lint SP-A11Y-001); this Compose handler remains as a local backup.
+
+    // Fixed-step-ish frame loop: dt clamped to 50 ms inside the engine.
+    LaunchedEffect(engine) {
+        var lastNanos = withFrameNanos { it }
+        while (true) {
+            val nowNanos = withFrameNanos { it }
+            val dtMs = ((nowNanos - lastNanos) / 1_000_000L).coerceIn(0L, GameRules.MAX_FRAME_DT_MS)
+            lastNanos = nowNanos
+
+            val events = engine.step(dtMs)
+            if (events.isNotEmpty()) {
+                handleGameEvents(
+                    events = events,
+                    session = session,
+                    fx = fx,
+                    stageSize = stageSize,
+                    feedback = feedback,
+                    scope = scope,
+                    copy = copy,
+                    onRoundSettled = { result -> app.recordSettlement(result) },
+                )
+            }
+            if (engine.phase != GamePhase.PAUSED) fx.advance(dtMs)
+            session.publishHud(buildHud(engine))
+            frameTick += 1L
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .focusTarget()
+            .onKeyEvent { event ->
+                // The PICO Compose fork wraps android.view.KeyEvent; route by
+                // stable key codes so the keyboard / automation path is robust.
+                val native = event.nativeKeyEvent
+                if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onKeyEvent false
+                app.handleGameKeyCode(native.keyCode)
+            },
+    ) {
+        GameCanvas(
+            engine = engine,
+            fx = fx,
+            frameTick = frameTick,
+            reducedMotion = reducedMotion,
+            onSizeChanged = { stageSize = it },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        BlobHitLayer(
+            session = session,
+            stageSize = stageSize,
+            onRepel = { blobId -> engine.repel(blobId) },
+        )
+
+        GameHudTopBar(
+            hud = session.hud,
+            copy = copy,
+            fontMultiplier = fontMultiplier,
+            onPause = {
+                feedback.uiClick()
+                engine.pause()
+                feedback.pauseAudio()
+            },
+        )
+
+        // Milestone / go banner under the top bar.
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(modifier = Modifier.padding(top = 108.dp)) {
+                MilestoneBannerView(banner = fx.banner, copy = copy, fontMultiplier = fontMultiplier)
+            }
+        }
+
+        // Countdown.
+        if (session.hud.phase == GamePhase.COUNTDOWN) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CountdownOverlay(second = session.hud.countdownSecond, copy = copy, fontMultiplier = fontMultiplier)
+            }
+        }
+
+        // Ultimate button above the bottom Augment capsule reserve.
+        if (session.hud.phase == GamePhase.PLAYING) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp),
+            ) {
+                UltimateButton(
+                    ready = session.hud.ultimateReady,
+                    screenFull = session.hud.screenFull,
+                    reducedMotion = reducedMotion,
+                    onClick = { engine.activateUltimate() },
+                    copy = copy,
+                    fontMultiplier = fontMultiplier,
+                )
+            }
+        }
+
+        // Pause layer.
+        if (session.hud.phase == GamePhase.PAUSED) {
+            PauseOverlay(
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                onResume = {
+                    feedback.uiClick()
+                    engine.resume()
+                    feedback.resumeAudio()
+                },
+                onRestart = {
+                    feedback.uiConfirm()
+                    app.startRound(engine.difficulty)
+                },
+                onSettings = { app.openSettings() },
+                onHome = {
+                    feedback.uiClick()
+                    onExitHome()
+                },
+            )
+        }
+
+        // Settlement layer.
+        val recorded = app.lastSettlement
+        if (recorded != null && engine.phase == GamePhase.SETTLED) {
+            SettlementCard(
+                recorded = recorded,
+                isNewRecord = app.lastNewRecord,
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                shareBusy = app.shareBusy,
+                onSaveShare = {
+                    scope.launch {
+                        val outcome = withContext(Dispatchers.IO) {
+                            app.saveShareCard(recorded.result)
+                        }
+                        when (outcome) {
+                            is io.github.boulea7.gazerepel.state.ShareSaveOutcome.Success -> {
+                                feedback.uiConfirm()
+                                app.showToast(copy.shareSavedToast)
+                            }
+
+                            io.github.boulea7.gazerepel.state.ShareSaveOutcome.Failure -> {
+                                app.showToast(copy.shareFailedToast)
+                            }
+                        }
+                    }
+                },
+                onReplay = {
+                    feedback.uiConfirm()
+                    app.startRound(recorded.result.difficulty)
+                },
+                onViewHall = {
+                    feedback.uiClick()
+                    openGazeHall(
+                        navigator = navigator,
+                        tab = HallTab.LEADERBOARD,
+                        difficulty = recorded.result.difficulty,
+                    )
+                },
+                onHome = {
+                    feedback.uiClick()
+                    onExitHome()
+                },
+            )
+        }
+    }
+}
+
+private fun buildHud(engine: io.github.boulea7.gazerepel.core.GameEngine): HudSnapshot {
+    val targeted = engine.allBlobs().firstOrNull { it.state == BlobState.TARGETED }
+    return HudSnapshot(
+        phase = engine.phase,
+        countdownSecond = engine.countdownSecond,
+        timeRemainingMs = engine.timeRemainingMs,
+        score = engine.score,
+        combo = engine.combo,
+        maxCombo = engine.maxCombo,
+        calm = engine.calm,
+        energy = engine.energy,
+        screenFull = engine.isScreenFull(),
+        lockedType = targeted?.type,
+        lockedCharge = targeted?.charge ?: 0f,
+        activeCount = engine.activeBlobCount(),
+    )
+}
+
+/**
+ * Drains engine events into feedback + FX. All platform calls are defensive
+ * inside [GameFeedback]; FX coordinates use the current stage size.
+ */
+private fun handleGameEvents(
+    events: List<GameEvent>,
+    session: RoundSession,
+    fx: FxState,
+    stageSize: Size,
+    feedback: GameFeedback,
+    scope: kotlinx.coroutines.CoroutineScope,
+    copy: GazeCopy,
+    onRoundSettled: (io.github.boulea7.gazerepel.core.RoundResult) -> io.github.boulea7.gazerepel.core.RecordedRound,
+) {
+    val engine = session.engine
+    val strings = copy
+
+    fun blobCenter(blobId: Long): Offset? {
+        if (stageSize == Size.Zero) return null
+        val blob = engine.allBlobs().firstOrNull { it.id == blobId } ?: return null
+        return StageGeometry.center(stageSize, blob, engine.playTimeMs)
+    }
+
+    for (event in events) {
+        when (event) {
+            is GameEvent.RoundStarted -> fx.showBanner(strings.goBanner)
+
+            is GameEvent.ChargeFull -> {
+                feedback.chargeFull()
+                val chargedBlob = engine.allBlobs().firstOrNull { it.id == event.blobId }
+                blobCenter(event.blobId)?.let { c ->
+                    fx.burst(
+                        c.x,
+                        c.y,
+                        GazeTokens.Blob.ink(chargedBlob?.type ?: BlobType.OVERTIME),
+                        count = 8,
+                        power = 0.6f,
+                    )
+                }
+            }
+
+            is GameEvent.BlobRepelled -> {
+                val outcome = event.outcome
+                // Ultimate-cleared blobs share one whoosh/haptic from UltimateReleased.
+                if (!outcome.viaUltimate) feedback.repel(outcome.blobId)
+                blobCenter(outcome.blobId)?.let { c ->
+                    val blob = engine.allBlobs().firstOrNull { it.id == outcome.blobId }
+                    val radius = blob?.let { StageGeometry.radiusPx(stageSize, it) } ?: 40f
+                    fx.burst(c.x, c.y, GazeTokens.Blob.fill(outcome.type), count = if (outcome.perfect) 22 else 14)
+                    fx.scoreFloat(c.x, c.y - radius, "+${outcome.scoreGained}", GazeTokens.AccentStrong)
+                }
+            }
+
+            is GameEvent.ComboMilestone -> {
+                feedback.milestone()
+                scope.launch {
+                    delay(120)
+                    feedback.milestoneSecondPulse()
+                }
+                val text = when (event.combo) {
+                    5 -> strings.milestone5
+                    10 -> strings.milestone10
+                    else -> strings.milestoneGeneric(event.combo)
+                }
+                fx.showBanner(text, sub = if (event.bonus > 0) "+${event.bonus}" else null)
+            }
+
+            is GameEvent.BlobEscaped -> {
+                feedback.escape()
+                blobCenter(event.blobId)?.let { c ->
+                    fx.burst(c.x, c.y, GazeTokens.Blob.ink(event.type), count = 10, power = 0.5f)
+                }
+            }
+
+            is GameEvent.UltimateReleased -> {
+                feedback.ultimate()
+                scope.launch {
+                    delay(70)
+                    feedback.ultimateSecondPulse()
+                }
+                val center = Offset(stageSize.width / 2f, stageSize.height * 0.45f)
+                fx.shockwave(center.x, center.y, maxOf(stageSize.width, stageSize.height) * 0.78f)
+                for (outcome in event.outcomes) {
+                    blobCenter(outcome.blobId)?.let { c ->
+                        fx.burst(c.x, c.y, GazeTokens.Blob.fill(outcome.type), count = 10, power = 1.2f)
+                    }
+                }
+            }
+
+            is GameEvent.PhaseChanged -> {
+                when (event.phase) {
+                    GamePhase.PAUSED -> feedback.pauseAudio()
+                    GamePhase.PLAYING -> feedback.resumeAudio()
+                    else -> Unit
+                }
+            }
+
+            is GameEvent.RoundSettled -> {
+                val recorded = onRoundSettled(event.result)
+                feedback.settle()
+                if (recorded.newAchievements.isNotEmpty()) {
+                    scope.launch {
+                        delay(700)
+                        feedback.achievement()
+                    }
+                }
+            }
+
+            is GameEvent.CountdownTick, is GameEvent.TargetLocked -> Unit
+        }
+    }
+}

@@ -33,6 +33,31 @@ class SpatialHapticFeedback(
         pulse(level = 45, frequencyHz = 180, durationMs = 18, hand = HandController.Right)
     }
 
+    /** Full-charge instant: one light 12 ms tick (SPEC §8). */
+    fun chargeFull() {
+        pulse(level = 25, frequencyHz = 180, durationMs = 12, hand = HandController.Right)
+    }
+
+    /** First tap of the combo-milestone double pulse (pair with [milestoneSecond]). */
+    fun milestoneFirst() {
+        pulse(level = 36, frequencyHz = 220, durationMs = 14, hand = HandController.Right)
+    }
+
+    /** Second tap of the combo-milestone double pulse. */
+    fun milestoneSecond() {
+        pulse(level = 48, frequencyHz = 180, durationMs = 18, hand = HandController.Right)
+    }
+
+    /** Strong 60 ms ultimate pulse (pair with [ultimateSecond]). */
+    fun ultimateFirst() {
+        pulse(level = 78, frequencyHz = 150, durationMs = 60, hand = HandController.Right)
+    }
+
+    /** Short follow-up pulse for the ultimate release. */
+    fun ultimateSecond() {
+        pulse(level = 45, frequencyHz = 180, durationMs = 18, hand = HandController.Right)
+    }
+
     fun confirmSelection() {
         pulse(level = 32, frequencyHz = 220, durationMs = 14, hand = HandController.Right)
     }

@@ -2,15 +2,18 @@ package io.github.boulea7.gazerepel.platform
 
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import io.github.boulea7.gazerepel.state.HelloStarterController
+import io.github.boulea7.gazerepel.state.GameApp
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 
 /**
- * Spatial entry Activity wired with Android 13+/16 [OnBackInvokedCallback]
- * so PICO 6DoF controller Y/B Back dismisses the Subwindow inspector or returns
- * to the Hello tab cleanly before closing the application.
+ * Spatial entry Activity wired with the Android 13+/16 [OnBackInvokedCallback]
+ * so PICO 6DoF controller Y/B and the system back gesture follow the Gaze
+ * Repel hierarchy (SPEC §4.2): settings Subwindow → game pause/resume or
+ * settlement→home → HOME root (finish the activity). The actual layer logic lives
+ * in [GameApp.handleBackNavigation] and the GameScreen-registered handler.
  */
 class LaunchActivity : SpatialLaunchActivity() {
     private var backCallback: OnBackInvokedCallback? = null
@@ -20,7 +23,7 @@ class LaunchActivity : SpatialLaunchActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val callback = OnBackInvokedCallback {
-                val handled = HelloStarterController.shared.handleSpatialBackNavigation()
+                val handled = GameApp.shared.handleBackNavigation()
                 if (!handled) {
                     finish()
                 }
@@ -31,6 +34,21 @@ class LaunchActivity : SpatialLaunchActivity() {
                 callback,
             )
         }
+    }
+
+    /**
+     * Routes physical keyboard / `adb shell input keyevent` game keys through
+     * the same controller as the Compose key path, so headless stability
+     * scripts can drive a full round without gaze focus. Only ACTION_DOWN game
+     * keys are consumed; everything else reaches the spatial Compose hierarchy.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            GameApp.shared.handleGameKeyCode(event.keyCode)
+        ) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {

@@ -1,0 +1,452 @@
+package io.github.boulea7.gazerepel.ui.hall
+
+import android.os.Bundle
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.outlined.CheckCircle
+import com.pico.spatial.ui.design.icons.outlined.Lock
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.gazerepel.audio.rememberGameAudioPlayer
+import io.github.boulea7.gazerepel.core.Achievements
+import io.github.boulea7.gazerepel.core.GameDates
+import io.github.boulea7.gazerepel.core.ScoreEntry
+import io.github.boulea7.gazerepel.i18n.GazeCopy
+import io.github.boulea7.gazerepel.i18n.GazeStrings
+import io.github.boulea7.gazerepel.spatial.GameFeedback
+import io.github.boulea7.gazerepel.spatial.rememberSpatialHapticFeedback
+import io.github.boulea7.gazerepel.state.GameApp
+import io.github.boulea7.gazerepel.state.HallTab
+import io.github.boulea7.gazerepel.tokens.GazeTokens
+import io.github.boulea7.gazerepel.tokens.gazeGlassSurface
+import io.github.boulea7.gazerepel.tokens.scaledBy
+import io.github.boulea7.gazerepel.ui.components.GazeGlassButton
+import io.github.boulea7.gazerepel.ui.components.GazeSegmented
+import io.github.boulea7.gazerepel.ui.components.GazeStateCard
+import io.github.boulea7.gazerepel.ui.game.drawBlobMark
+
+/**
+ * The independent second OS-level spatial window `GazeRepelHall` (SPEC §5/§7):
+ * top segmented 排行榜 / 成就墙; leaderboard with Easy/Normal/Hard Top10 and an
+ * empty state; achievement grid with unlocked vector tiles / greyed locks;
+ * lifetime totals footer. Reads the same [GameApp] Compose state as the main
+ * window, so a freshly settled round appears immediately.
+ */
+@Composable
+fun HallScreen(bundle: Bundle?) {
+    val app = GameApp.shared
+    val copy = GazeStrings.forLocale(app.settings.locale)
+    val fontMultiplier = app.settings.fontScale.multiplier
+    val opaque = app.settings.reduceTransparency
+    val navigator = LocalSpatialNavigator.current
+    val haptic = rememberSpatialHapticFeedback()
+    val audio = rememberGameAudioPlayer()
+    // Same settings-gated CC0 feedback facade as the main window, so the
+    // sound / haptics toggles and volume apply to the Hall window too.
+    val feedback = remember(haptic, audio) { GameFeedback(haptic, audio) }
+
+    LaunchedEffect(bundle) { applyHallBundle(bundle) }
+    LaunchedEffect(Unit) { app.refreshData() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(GazeTokens.WindowPadding)
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusWindow),
+                fill = GazeTokens.GlassWindow,
+                opaque = opaque,
+                elevation = 6.dp,
+            )
+            .padding(GazeTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
+    ) {
+        // Header + close.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = copy.hallTitle,
+                    fontSize = GazeTokens.TitleSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightBold,
+                    color = GazeTokens.InkPrimary,
+                )
+                Text(
+                    text = copy.achievementProgress(app.profile.achievements.size, Achievements.ALL.size),
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightMedium,
+                    color = GazeTokens.InkMuted,
+                )
+            }
+            GazeGlassButton(
+                text = copy.hallClose,
+                onClick = {
+                    feedback.uiClick()
+                    closeGazeHall(navigator)
+                },
+                fontMultiplier = fontMultiplier,
+            )
+        }
+
+        GazeSegmented(
+            options = listOf(
+                HallTab.LEADERBOARD to copy.hallTabLeaderboard,
+                HallTab.ACHIEVEMENTS to copy.hallTabAchievements,
+            ),
+            selected = app.hallTab,
+            onSelect = { tab ->
+                feedback.uiClick()
+                app.selectHallTab(tab)
+            },
+            fontMultiplier = fontMultiplier,
+            contentDescription = copy.hallTitle,
+        )
+
+        if (app.hallTab == HallTab.LEADERBOARD) {
+            GazeSegmented(
+                options = io.github.boulea7.gazerepel.core.Difficulty.entries
+                    .map { it to copy.difficultyNames[it].orEmpty() },
+                selected = app.hallDifficulty,
+                onSelect = { d ->
+                    feedback.uiClick()
+                    app.selectHallDifficulty(d)
+                },
+                fontMultiplier = fontMultiplier,
+                contentDescription = copy.hallTabLeaderboard,
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (app.dataError != null) {
+                GazeStateCard(
+                    title = copy.hallErrorTitle,
+                    body = copy.hallErrorBody,
+                    modifier = Modifier.fillMaxSize(),
+                    retryLabel = copy.retryButton,
+                    onRetry = { app.refreshData() },
+                    fontMultiplier = fontMultiplier,
+                )
+            } else if (app.hallTab == HallTab.LEADERBOARD) {
+                LeaderboardPane(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque, onClose = {
+                    feedback.uiClick()
+                    closeGazeHall(navigator)
+                })
+            } else {
+                AchievementWall(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
+            }
+        }
+
+        // Lifetime totals footer.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TotalTile(copy.totalsRounds, app.profile.totals.rounds.toString(), fontMultiplier, opaque, Modifier.weight(1f))
+            TotalTile(copy.totalsRepelled, app.profile.totals.repelled.toString(), fontMultiplier, opaque, Modifier.weight(1f))
+            TotalTile(copy.totalsUltimates, app.profile.totals.ultimates.toString(), fontMultiplier, opaque, Modifier.weight(1f))
+            TotalTile(copy.totalsShares, app.profile.totals.shares.toString(), fontMultiplier, opaque, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardPane(
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    opaque: Boolean,
+    onClose: () -> Unit,
+) {
+    val app = GameApp.shared
+    val entries = app.board.entries
+        .filter { it.difficulty == app.hallDifficulty }
+        .sortedWith(
+            compareByDescending<ScoreEntry> { it.score }
+                .thenByDescending { it.maxCombo }
+                .thenBy { it.atEpochMs },
+        )
+        .take(10)
+
+    if (entries.isEmpty()) {
+        GazeStateCard(
+            title = copy.hallEmptyTitle,
+            body = copy.hallEmptyBody,
+            modifier = Modifier.fillMaxSize(),
+            illustration = {
+                Canvas(modifier = Modifier.size(120.dp)) {
+                    drawBlobMark(
+                        type = io.github.boulea7.gazerepel.core.BlobType.MONDAY,
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.minDimension * 0.42f,
+                    )
+                }
+            },
+            actionLabel = copy.hallEmptyCta,
+            onAction = onClose,
+            fontMultiplier = fontMultiplier,
+        )
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Column header.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeaderCell(copy.colRank, 44.dp)
+            Box(modifier = Modifier.weight(1f)) {
+                Text(copy.colTitle, fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier), color = GazeTokens.InkMuted, fontWeight = GazeTokens.WeightSemiBold)
+            }
+            HeaderCell(copy.colScore, 84.dp, Alignment.End)
+            HeaderCell(copy.colRepelled, 64.dp, Alignment.End)
+            HeaderCell(copy.colCombo, 64.dp, Alignment.End)
+            HeaderCell(copy.colDate, 92.dp, Alignment.End)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(entries, key = { it.id }) { entry ->
+                RankRow(entry = entry, rank = entries.indexOf(entry) + 1, copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderCell(text: String, width: androidx.compose.ui.unit.Dp, alignment: Alignment.Horizontal = Alignment.Start) {
+    Box(modifier = Modifier.width(width), contentAlignment = when (alignment) {
+        Alignment.End -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }) {
+        Text(
+            text = text,
+            fontSize = GazeTokens.MetaSize.scaledBy(GameApp.shared.settings.fontScale.multiplier),
+            fontWeight = GazeTokens.WeightSemiBold,
+            color = GazeTokens.InkMuted,
+        )
+    }
+}
+
+@Composable
+private fun RankRow(
+    entry: ScoreEntry,
+    rank: Int,
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    opaque: Boolean,
+) {
+    val locale = GameApp.shared.settings.locale
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                fill = GazeTokens.GlassCard,
+                opaque = opaque,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RankBadge(rank = rank)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = GazeStrings.titleText(entry.titleId, locale),
+                fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkPrimary,
+                maxLines = 1,
+            )
+            Text(
+                text = GameDates.formatDate(entry.atEpochMs),
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
+                fontWeight = GazeTokens.WeightRegular,
+                color = GazeTokens.InkMuted,
+            )
+        }
+        ValueCell(entry.score.toString(), 84.dp, GazeTokens.InkPrimary, fontMultiplier)
+        ValueCell(entry.repelled.toString(), 64.dp, GazeTokens.InkSecondary, fontMultiplier)
+        ValueCell(entry.maxCombo.toString(), 64.dp, GazeTokens.AccentStrong, fontMultiplier)
+        ValueCell(GameDates.formatDate(entry.atEpochMs).take(10), 92.dp, GazeTokens.InkMuted, fontMultiplier, meta = true)
+    }
+}
+
+@Composable
+private fun RankBadge(rank: Int) {
+    val (bg, ink) = when (rank) {
+        1 -> GazeTokens.Blob.AlarmFill to GazeTokens.Blob.AlarmInk
+        2 -> GazeTokens.Blob.MondayFill to GazeTokens.Blob.MondayInk
+        3 -> GazeTokens.Blob.DeadlineFill to GazeTokens.Blob.DeadlineInk
+        else -> GazeTokens.Track to GazeTokens.InkMuted
+    }
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                fill = bg,
+                opaque = true,
+                elevation = 0.dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = rank.toString(),
+            fontSize = GazeTokens.BodySize,
+            fontWeight = GazeTokens.WeightBold,
+            color = ink,
+        )
+    }
+}
+
+@Composable
+private fun ValueCell(text: String, width: androidx.compose.ui.unit.Dp, color: androidx.compose.ui.graphics.Color, fontMultiplier: Float, meta: Boolean = false) {
+    Box(modifier = Modifier.width(width), contentAlignment = Alignment.CenterEnd) {
+        Text(
+            text = text,
+            fontSize = (if (meta) GazeTokens.MetaSize else GazeTokens.BodySize).scaledBy(fontMultiplier) * if (meta) 0.92f else 1f,
+            fontWeight = if (meta) GazeTokens.WeightMedium else GazeTokens.WeightBold,
+            color = color,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun AchievementWall(copy: GazeCopy, fontMultiplier: Float, opaque: Boolean) {
+    val app = GameApp.shared
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(Achievements.ALL, key = { it.id }) { def ->
+            val unlockedAt = app.profile.achievements[def.id]
+            val unlocked = unlockedAt != null
+            AchievementCard(
+                name = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.en else def.zh,
+                desc = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.enDesc else def.zhDesc,
+                unlocked = unlocked,
+                unlockedDate = unlockedAt?.let { GameDates.formatDate(it) },
+                fontMultiplier = fontMultiplier,
+                opaque = opaque,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AchievementCard(
+    name: String,
+    desc: String,
+    unlocked: Boolean,
+    unlockedDate: String?,
+    fontMultiplier: Float,
+    opaque: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                fill = if (unlocked) GazeTokens.GlassCard else GazeTokens.GlassPillSoft,
+                opaque = opaque,
+            )
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .gazeGlassSurface(
+                    shape = RoundedCornerShape(GazeTokens.RadiusIcon),
+                    fill = if (unlocked) GazeTokens.SuccessSoft else GazeTokens.Track,
+                    opaque = true,
+                    elevation = 0.dp,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (unlocked) PicoIcons.Outlined.CheckCircle else PicoIcons.Outlined.Lock,
+                contentDescription = name,
+                tint = if (unlocked) GazeTokens.Success else GazeTokens.InkMuted,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = name,
+                fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = if (unlocked) GazeTokens.InkPrimary else GazeTokens.InkMuted,
+            )
+            Text(
+                text = desc,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.94f,
+                fontWeight = GazeTokens.WeightRegular,
+                color = GazeTokens.InkSecondary,
+            )
+            if (unlocked && unlockedDate != null) {
+                Text(
+                    text = unlockedDate,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.88f,
+                    fontWeight = GazeTokens.WeightMedium,
+                    color = GazeTokens.SuccessStrong,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalTile(label: String, value: String, fontMultiplier: Float, opaque: Boolean, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .gazeGlassSurface(
+                shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                fill = GazeTokens.GlassCard,
+                opaque = opaque,
+            )
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+            fontWeight = GazeTokens.WeightBold,
+            color = GazeTokens.AccentStrong,
+        )
+        Text(
+            text = label,
+            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
+            fontWeight = GazeTokens.WeightMedium,
+            color = GazeTokens.InkMuted,
+        )
+    }
+}
