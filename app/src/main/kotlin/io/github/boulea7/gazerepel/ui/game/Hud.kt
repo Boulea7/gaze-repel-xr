@@ -377,6 +377,7 @@ fun MilestoneBannerView(banner: FxBanner?, copy: GazeCopy, fontMultiplier: Float
 @Composable
 fun UltimateButton(
     ready: Boolean,
+    energy: Int,
     screenFull: Boolean,
     reducedMotion: Boolean,
     onClick: () -> Unit,
@@ -384,20 +385,28 @@ fun UltimateButton(
     fontMultiplier: Float,
     modifier: Modifier = Modifier,
 ) {
+    // The charging state stays fully clickable (the engine no-ops below 100%
+    // and GameScreen surfaces the charging toast/haptic). We never pass
+    // enabled=false: the PICO design Button applies LocalDisableAlpha 0.3 to a
+    // disabled button, which pushed the InkMuted label to ~1.5:1 contrast on the
+    // pale stage. The un-ready container is an opaque-rendered glass pill with
+    // full-opacity ink text and an in-button energy bar.
+    val opaque = GameApp.shared.settings.reduceTransparency
     val container = when {
         ready -> GazeTokens.Accent
+        opaque -> Color.White
         else -> GazeTokens.GlassPill
     }
     val content = if (ready) GazeTokens.InkOnAccent else GazeTokens.InkMuted
     Button(
         onClick = onClick,
-        enabled = ready,
+        enabled = true,
         modifier = modifier
             .heightIn(min = 72.dp)
             .gazeHitTarget()
             .breathing(enabled = ready && !reducedMotion)
             .semantics {
-                contentDescription = if (ready) copy.ultimateReady else copy.energyLabel
+                contentDescription = if (ready) copy.ultimateReady else copy.ultimateCharging(energy)
             },
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
     ) {
@@ -414,6 +423,24 @@ fun UltimateButton(
             fontWeight = GazeTokens.WeightBold,
             color = content,
         )
+        if (!ready) {
+            // In-button energy progress so the charging state reads at a glance
+            // even before the top HUD energy pill is noticed.
+            Box(modifier = Modifier.padding(start = 12.dp)) {
+                MiniBar(
+                    fraction = energy / 100f,
+                    color = GazeTokens.Blob.OvertimeFill,
+                    width = 72.dp,
+                )
+            }
+            Text(
+                text = "$energy%",
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkSecondary,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
         if (ready && screenFull && !reducedMotion) {
             Box(
                 modifier = Modifier

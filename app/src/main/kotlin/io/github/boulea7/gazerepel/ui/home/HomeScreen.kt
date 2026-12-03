@@ -2,7 +2,6 @@ package io.github.boulea7.gazerepel.ui.home
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
@@ -108,11 +108,15 @@ internal fun HomeScreenContent(
             )
             .padding(GazeTokens.WindowPadding)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(GazeTokens.SectionGap),
+        // Compact 16dp rhythm so the whole first screen (brand through the
+        // three How-to hints + controller fallback) fits the 680dp panel at
+        // fontScale=1 without scrolling; the bottom status capsule is a
+        // separate Spatial Augment and is not part of this document flow.
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Brand row with an original blob mark.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Canvas(modifier = Modifier.size(72.dp)) {
+            Canvas(modifier = Modifier.size(64.dp)) {
                 drawBlobMark(
                     type = io.github.boulea7.gazerepel.core.BlobType.OVERTIME,
                     center = Offset(size.width / 2f, size.height / 2f),
@@ -145,7 +149,7 @@ internal fun HomeScreenContent(
         GazeHairline()
 
         // Difficulty selection (persisted as the default difficulty).
-        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapSm)) {
             Text(
                 text = copy.difficultySection,
                 fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
@@ -168,7 +172,7 @@ internal fun HomeScreenContent(
         }
 
         // Primary + secondary actions.
-        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapSm)) {
             GazePrimaryButton(
                 text = copy.startButton,
                 onClick = onStart,
@@ -200,8 +204,10 @@ internal fun HomeScreenContent(
 
         GazeHairline()
 
-        // How-to / multi-input equivalence.
-        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin)) {
+        // How-to / multi-input equivalence. The three hints are compact
+        // horizontal icon + single-line rows so the whole section stays inside
+        // the 680dp panel at the standard font scale.
+        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapSm)) {
             Text(
                 text = copy.howToTitle,
                 fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
@@ -239,11 +245,9 @@ internal fun HomeScreenContent(
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightMedium,
                 color = GazeTokens.SuccessStrong,
+                maxLines = 1,
             )
         }
-
-        // Reserve room for the bottom Augment capsule so it never covers content.
-        Box(modifier = Modifier.size(72.dp))
     }
 }
 
@@ -255,16 +259,16 @@ private fun HowToHint(
     opaque: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .gazeGlassSurface(
                 shape = RoundedCornerShape(GazeTokens.RadiusRow),
                 fill = GazeTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.Start,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             imageVector = icon,
@@ -274,9 +278,12 @@ private fun HowToHint(
         )
         Text(
             text = text,
+            modifier = Modifier.weight(1f),
             fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightMedium,
             color = GazeTokens.InkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

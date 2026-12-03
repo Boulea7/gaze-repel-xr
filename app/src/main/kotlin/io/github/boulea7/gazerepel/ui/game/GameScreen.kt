@@ -218,12 +218,16 @@ fun GameScreen(
             },
             onRepel = { blobId -> engine.repel(blobId) },
             onUltimateClick = {
-                // The engine already no-ops an empty field without
-                // spending energy; give gaze/click users explicit hint.
-                if (engine.activeBlobCount() > 0) {
-                    engine.activateUltimate()
-                } else {
-                    app.showToast(copy.ultimateNoTargets)
+                // The ultimate button stays clickable while charging; the engine
+                // no-ops below full energy, so give gaze/click users an explicit
+                // energy toast + click feedback instead of a dead press.
+                when {
+                    engine.energy < GameRules.ULTIMATE_ENERGY_MAX -> {
+                        feedback.uiClick()
+                        app.showToast(copy.ultimateCharging(engine.energy))
+                    }
+                    engine.activeBlobCount() > 0 -> engine.activateUltimate()
+                    else -> app.showToast(copy.ultimateNoTargets)
                 }
             },
         )
@@ -379,6 +383,7 @@ internal fun GamePlayingContent(
             ) {
                 UltimateButton(
                     ready = session.hud.ultimateReady,
+                    energy = session.hud.energy,
                     screenFull = session.hud.screenFull,
                     reducedMotion = reducedMotion,
                     onClick = onUltimateClick,

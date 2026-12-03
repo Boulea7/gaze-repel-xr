@@ -82,8 +82,13 @@ object StoreScreenFixtures {
      * closest blob locked with a ~68% charge ring. The [FxState] banner is the
      * same `milestone5` banner the GameScreen frame loop shows from the
      * `ComboMilestone` event.
+     *
+     * When [ready] is true the ultimate meter is seeded to full so the frame
+     * shows the energy-ready clay CTA (the state a real round reaches after
+     * enough repels); the HUD snapshot is still built by the production
+     * [buildGameHud] pipeline from that engine state.
      */
-    fun playingSample(locale: LocaleTag): PlayingSample {
+    fun playingSample(locale: LocaleTag, ready: Boolean = false): PlayingSample {
         configureSharedSettings(locale)
         val copy = GazeStrings.forLocale(locale)
         val session = RoundSession(difficulty = Difficulty.NORMAL, seed = GAME_SEED)
@@ -125,6 +130,21 @@ object StoreScreenFixtures {
         }
         check(charged.charge in 0.35f..0.95f) {
             "charging ring out of the intended mid-charge range: ${charged.charge}"
+        }
+
+        if (ready) {
+            // Seed the full ultimate meter for the ready CTA frame. `energy`
+            // has a private setter on the production engine; the screenshot
+            // fixture reaches the backing field the same way it injects the
+            // repository, and buildGameHud() still derives ultimateReady from
+            // the real snapshot pipeline.
+            val energyField = io.github.boulea7.gazerepel.core.GameEngine::class.java
+                .getDeclaredField("energy")
+            energyField.isAccessible = true
+            energyField.setInt(engine, io.github.boulea7.gazerepel.core.GameRules.ULTIMATE_ENERGY_MAX)
+            check(engine.energy == io.github.boulea7.gazerepel.core.GameRules.ULTIMATE_ENERGY_MAX) {
+                "ready sample energy seed failed: ${engine.energy}"
+            }
         }
 
         session.publishHud(buildGameHud(engine))

@@ -2,6 +2,7 @@ package io.github.boulea7.gazerepel.ui.hall
 
 import android.os.Bundle
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
@@ -345,15 +347,14 @@ private fun RankBadge(rank: Int) {
         3 -> GazeTokens.Blob.DeadlineFill to GazeTokens.Blob.DeadlineInk
         else -> GazeTokens.Track to GazeTokens.InkMuted
     }
+    // Plain colored fill chip (same primitive as SettlementCard's achievement
+    // tile): gazeGlassSurface's opaque branch intentionally paints SolidSurface
+    // and would swallow the macaron rank color passed as `fill`.
     Box(
         modifier = Modifier
             .size(40.dp)
-            .gazeGlassSurface(
-                shape = RoundedCornerShape(20.dp),
-                fill = bg,
-                opaque = true,
-                elevation = 0.dp,
-            ),
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -423,15 +424,14 @@ private fun AchievementCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Plain soft-fill icon tile (same pattern as SettlementCard's new
+        // achievement tile); an opaque gazeGlassSurface would replace the
+        // SuccessSoft/Track fill with SolidSurface and erase the color coding.
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .gazeGlassSurface(
-                    shape = RoundedCornerShape(GazeTokens.RadiusIcon),
-                    fill = if (unlocked) GazeTokens.SuccessSoft else GazeTokens.Track,
-                    opaque = true,
-                    elevation = 0.dp,
-                ),
+                .clip(RoundedCornerShape(GazeTokens.RadiusIcon))
+                .background(if (unlocked) GazeTokens.SuccessSoft else GazeTokens.Track),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

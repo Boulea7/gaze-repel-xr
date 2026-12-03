@@ -161,13 +161,13 @@ the independent Hall window is `960x720 dp` (`Main.kt`
 
 | File | Size (px) | Screen / sample state |
 | --- | --- | --- |
-| `store/screens/real-home-zh.png` | 2240×1360 | Start page, Chinese default: brand mark/wordmark, tagline, Normal difficulty selected, 开始一局 CTA, Hall/Settings entries, bottom status capsule |
-| `store/screens/real-home-en.png` | 2240×1360 | Same start page in full English (`Start round`, `Leaderboard & Awards`, `Settings`, `中文` toggle) |
-| `store/screens/real-game-playing-zh.png` | 2240×1360 | Playing: overlapping two-wave field of all five blob types, Monday blob locked with a ~68% charge ring, `连击 ×5` pill and `手感来了 +100` milestone banner, HUD/calm/energy and the target capsule |
-| `store/screens/real-game-playing-en.png` | 2240×1360 | Identical deterministic playing state in English (`Combo ×5`, `In the Groove +100`, `Target: Monday Meeting Blob 68%`, `Ultimate 70%`) |
+| `store/screens/real-home-zh.png` | 2240×1360 | Start page, Chinese default, all sections fit the 680dp panel at standard font scale: brand mark/wordmark, tagline, Normal difficulty selected, 开始一局 CTA, Hall/Settings entries and the compact 三步上手 hint row plus controller fallback. The bottom status capsule is a separate Spatial Augment and is not composited into this panel frame |
+| `store/screens/real-home-en.png` | 2240×1360 | Same start page in full English (`Start round`, `Leaderboard & Awards`, `Settings`) with the compact single-line `How to play` hints |
+| `store/screens/real-game-playing-zh.png` | 2240×1360 | Playing: overlapping two-wave field of all five blob types, Monday blob locked with a ~68% charge ring, `连击 ×5` pill and `手感来了 +100` milestone banner, HUD/calm/energy and the target capsule; the ultimate button is in the ~70% charging state with an in-button energy bar and full-contrast label |
+| `store/screens/real-game-playing-en.png` | 2240×1360 | Same deterministic scene in English (`Combo ×5`, `In the Groove +100`, `Target: Monday Meeting Blob 68%`) with the ultimate meter full: the strong clay `REPEL!` ready CTA and the `Ultimate ready · tap or press E` capsule state |
 | `store/screens/real-settlement-zh.png` | 2240×1360 | Settlement card over the dimmed stage: 时间到 + 新纪录 badges, `精神状态良好` title, score 2860, 3×2 stats (14 repelled / max combo 10 / 10 perfect / 2 missed / 75 s / 0 ultimates) and the four fixed actions |
-| `store/screens/real-hall-leaderboard-zh.png` | 1920×1440 | Hall window, 排行榜 tab on 标准: seven seeded Normal rows with real titles/scores/dates, colored rank badges, column headers and lifetime totals (13 rounds / 99 repels / 1 ultimate / 0 shares) |
-| `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: the 12-definition grid with the tuned 7/12 unlocked mix (green check + unlock date) and grey locked tiles |
+| `store/screens/real-hall-leaderboard-zh.png` | 1920×1440 | Hall window, 排行榜 tab on 标准: seven seeded Normal rows with real titles/scores/dates, macaron-colored rank badges (gold/blue/pink for ranks 1–3), column headers and lifetime totals (13 rounds / 99 repels / 1 ultimate / 0 shares) |
+| `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: the 12-definition grid with the tuned 7/12 unlocked mix (soft-green icon tiles with check + unlock date) and soft-grey locked tiles |
 
 These JVM renders need no headset and no adb; they are reproducible on any
 machine with the JDK 21 / Android SDK environment above. They can be composited

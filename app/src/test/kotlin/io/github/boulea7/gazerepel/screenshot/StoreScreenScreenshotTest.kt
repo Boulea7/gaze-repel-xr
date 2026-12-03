@@ -40,10 +40,10 @@ import java.io.FileInputStream
  * graphics + Roborazzi) and writes the store screenshots to the directory in
  * the `store.screens.dir` system property (set by the Gradle test tasks):
  *
- *   real-home-zh.png               main 1120x680dp, HOME with the bottom status capsule
+ *   real-home-zh.png               main 1120x680dp, HOME panel content (all sections fit)
  *   real-home-en.png               same HOME in English
- *   real-game-playing-zh.png       main 1120x680dp, overlapping wave + ~68% charge ring + combo banner
- *   real-game-playing-en.png       same playing state in English
+ *   real-game-playing-zh.png       main 1120x680dp, overlapping wave + ~68% charge ring + combo banner, ultimate charging at ~70%
+ *   real-game-playing-en.png       same playing scene in English with the energy-full READY ultimate CTA
  *   real-settlement-zh.png         main 1120x680dp, settlement card over the dimmed stage
  *   real-hall-leaderboard-zh.png   Hall 960x720dp, NORMAL Top10 seeded through the repository
  *   real-hall-achievements-zh.png  Hall 960x720dp, achievement wall with unlocked + locked tiles
@@ -51,11 +51,11 @@ import java.io.FileInputStream
  * The Spatial SDK panel/scene hosts (`DefaultWindowContainer`, `WindowContainer`,
  * `Augment`, `Subwindow`, navigator/haptic/audio CompositionLocals) are
  * intentionally not rendered; the tests target the extracted inner content
- * composables ([HomeScreenContent] + [GazeBottomCapsuleContent],
- * [GamePlayingContent] + [GazeBottomCapsuleContent], [SettlementCard],
- * [HallScreenContent]) — the exact trees inside the Spatial panels. Panel sizes
- * come from the AndroidManifest meta-data (main 1120x680dp) and `Main.kt`
- * (Hall 960x720dp) at xhdpi (density 2.0 -> e.g. 2240x1360 px).
+ * composables ([HomeScreenContent] alone for HOME — the bottom capsule is a
+ * separate Augment; [GamePlayingContent] + [GazeBottomCapsuleContent],
+ * [SettlementCard], [HallScreenContent]) — the exact trees inside the Spatial
+ * panels. Panel sizes come from the AndroidManifest meta-data (main 1120x680dp)
+ * and `Main.kt` (Hall 960x720dp) at xhdpi (density 2.0 -> e.g. 2240x1360 px).
  *
  * Run via `./gradlew :app:recordStoreScreens` to write directly into
  * store/screens/.
@@ -87,7 +87,11 @@ class StoreScreenScreenshotTest {
     @Test
     @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
     fun realGamePlayingEnglish() {
-        val sample = StoreScreenFixtures.playingSample(LocaleTag.EN)
+        // The English playing frame uses the energy-full READY sample so the
+        // store game set also shows the strong clay ultimate CTA; the Chinese
+        // frame keeps the ~70% charging state and exercises the legible
+        // always-clickable charging button.
+        val sample = StoreScreenFixtures.playingSample(LocaleTag.EN, ready = true)
         captureStorePng("real-game-playing-en.png") { GameCaptureHost(sample) }
     }
 
@@ -153,7 +157,15 @@ class StoreScreenScreenshotTest {
     private fun HomeCaptureHost(locale: LocaleTag) {
         val copy = GazeStrings.forLocale(locale)
         // Warm paper backdrop standing in for the MainPlanarWindow material
-        // background behind the inset glass window card.
+        // background behind the inset glass window card. The production bottom
+        // status capsule is a separate Spatial Augment
+        // (GazeMainRoot.GazeBottomAugment, anchored to the window Bottom with a
+        // -24dp offset and its own material background), NOT part of the
+        // 1120x680 panel document flow. Compositing GazeBottomCapsuleContent as
+        // a bottom overlay inside this same frame stacked it on the How-to cards
+        // and let the ~80% GlassPill fill ghost their icons, so the home store
+        // frames render the panel content alone. The capsule's playing branch
+        // is still rendered by GameCaptureHost.
         Box(modifier = Modifier.fillMaxSize().background(GazeTokens.Paper)) {
             HomeScreenContent(
                 copy = copy,
@@ -162,22 +174,6 @@ class StoreScreenScreenshotTest {
                 onOpenSettings = { },
                 onSelectDifficulty = { },
             )
-            // The production capsule is hosted by the Spatial Bottom Augment;
-            // render the exact capsule content as a bottom-aligned overlay.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp),
-            ) {
-                GazeBottomCapsuleContent(
-                    copy = copy,
-                    fontMultiplier = 1f,
-                    opaque = false,
-                    hud = null,
-                    onToggleLocale = { },
-                    onOpenSettings = { },
-                )
-            }
         }
     }
 
