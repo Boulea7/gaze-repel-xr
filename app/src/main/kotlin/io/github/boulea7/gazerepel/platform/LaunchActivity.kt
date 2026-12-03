@@ -37,16 +37,25 @@ class LaunchActivity : SpatialLaunchActivity() {
     }
 
     /**
-     * Routes physical keyboard / `adb shell input keyevent` game keys through
-     * the same controller as the Compose key path, so headless stability
-     * scripts can drive a full round without gaze focus. Only ACTION_DOWN game
-     * keys are consumed; everything else reaches the spatial Compose hierarchy.
+     * Routes physical keyboard / `adb shell input keyevent` keys through the
+     * same controller as the Compose key path, so headless stability scripts
+     * can drive a full round without gaze focus. Only ACTION_DOWN game keys are
+     * consumed; everything else reaches the spatial Compose hierarchy.
+     *
+     * KEYCODE_ESCAPE follows the same back hierarchy as the Android 13+
+     * OnBackInvoked path (settings → Hall → pause/resume/settled → HOME); at
+     * the root it is not consumed and falls through to the default handling.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN &&
-            GameApp.shared.handleGameKeyCode(event.keyCode)
-        ) {
-            return true
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_ESCAPE &&
+                GameApp.shared.handleBackNavigation()
+            ) {
+                return true
+            }
+            if (GameApp.shared.handleGameKeyCode(event.keyCode)) {
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }

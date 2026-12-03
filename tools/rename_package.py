@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFollow-up checklist:")
         print("  1. Set the app display name in app/src/main/res/values*/strings.xml (app_name).")
         print("  2. Fill vibelab.yaml: app.name/slogan/description, build.repo_url, ai_tool, ai_model.")
-        print("  3. Regenerate store assets with tools/make_icon.py and tools/make_poster.py.")
+        print("  3. Regenerate store assets with tools/make_brand_art.py and tools/make_icon.py.")
         print("  4. Build: ./gradlew assembleDebug && ./gradlew assembleRelease")
         print("  5. Run the rule checker: python3 tools/vibelab_check.py")
     return 0

@@ -29,9 +29,12 @@ enum class Difficulty(
     /** Alive count at which the ultimate button gets the strong full-screen hint. */
     val fullScreenThreshold: Int,
 ) {
-    EASY("easy", 60_000L, 16_000L, 3, 4, 0.75f, 10, 10, 8),
-    NORMAL("normal", 75_000L, 12_000L, 4, 5, 1.00f, 14, 15, 10),
-    HARD("hard", 90_000L, 9_000L, 5, 7, 1.25f, 18, 20, 12);
+    // Intervals are tuned together with GameRules.BASE_TRAVEL_MS so adjacent
+    // waves overlap and the fullScreenThreshold hint is reachable on every
+    // difficulty (guarded by WaveOverlapTest).
+    EASY("easy", 60_000L, 10_000L, 3, 4, 0.75f, 10, 10, 8),
+    NORMAL("normal", 75_000L, 8_000L, 4, 5, 1.00f, 14, 15, 10),
+    HARD("hard", 90_000L, 6_000L, 5, 7, 1.25f, 18, 20, 12);
 
     companion object {
         /** Parses a persisted id; unknown / null values fall back to [NORMAL]. */

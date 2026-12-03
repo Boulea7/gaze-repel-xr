@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -67,6 +68,26 @@ fun HallScreen(bundle: Bundle?) {
     // Same settings-gated CC0 feedback facade as the main window, so the
     // sound / haptics toggles and volume apply to the Hall window too.
     val feedback = remember(haptic, audio) { GameFeedback(haptic, audio) }
+
+    // Hall-layer back routing (SPEC §4.2): controller Y/B / system back while
+    // the Hall window is focused closes only this window — GameApp's back
+    // hierarchy prefers hallBackHandler over the main window's game handler,
+    // so opening the Hall from the settlement card no longer wipes the
+    // settlement context. Disposal also covers the system title-bar close
+    // button tearing down the window composition and syncs hallOpen to false.
+    DisposableEffect(navigator) {
+        val handler: () -> Boolean = {
+            feedback.uiClick()
+            closeGazeHall(navigator)
+            true
+        }
+        app.hallBackHandler = handler
+        app.markHallOpened()
+        onDispose {
+            if (app.hallBackHandler === handler) app.hallBackHandler = null
+            app.markHallClosed()
+        }
+    }
 
     LaunchedEffect(bundle) { applyHallBundle(bundle) }
     LaunchedEffect(Unit) { app.refreshData() }
@@ -210,12 +231,14 @@ private fun LeaderboardPane(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Column header.
+        // Column header. Uses the same horizontal padding and 8dp gaps as
+        // RankRow so every column edge aligns with the data rows below.
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            HeaderCell(copy.colRank, 44.dp)
+            HeaderCell(copy.colRank, 40.dp)
             Box(modifier = Modifier.weight(1f)) {
                 Text(copy.colTitle, fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier), color = GazeTokens.InkMuted, fontWeight = GazeTokens.WeightSemiBold)
             }
@@ -272,6 +295,8 @@ private fun RankRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RankBadge(rank = rank)
+        // The date is rendered once in the final Date column (same yyyy-MM-dd
+        // value); a second date subtitle here was redundant visual noise.
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = GazeStrings.titleText(entry.titleId, locale),
@@ -279,12 +304,6 @@ private fun RankRow(
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = GazeTokens.InkPrimary,
                 maxLines = 1,
-            )
-            Text(
-                text = GameDates.formatDate(entry.atEpochMs),
-                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
-                fontWeight = GazeTokens.WeightRegular,
-                color = GazeTokens.InkMuted,
             )
         }
         ValueCell(entry.score.toString(), 84.dp, GazeTokens.InkPrimary, fontMultiplier)
@@ -327,7 +346,7 @@ private fun ValueCell(text: String, width: androidx.compose.ui.unit.Dp, color: a
     Box(modifier = Modifier.width(width), contentAlignment = Alignment.CenterEnd) {
         Text(
             text = text,
-            fontSize = (if (meta) GazeTokens.MetaSize else GazeTokens.BodySize).scaledBy(fontMultiplier) * if (meta) 0.92f else 1f,
+            fontSize = (if (meta) GazeTokens.MetaSize else GazeTokens.BodySize).scaledBy(fontMultiplier),
             fontWeight = if (meta) GazeTokens.WeightMedium else GazeTokens.WeightBold,
             color = color,
             maxLines = 1,
@@ -407,14 +426,14 @@ private fun AchievementCard(
             )
             Text(
                 text = desc,
-                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.94f,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightRegular,
                 color = GazeTokens.InkSecondary,
             )
             if (unlocked && unlockedDate != null) {
                 Text(
                     text = unlockedDate,
-                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.88f,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightMedium,
                     color = GazeTokens.SuccessStrong,
                 )
@@ -444,7 +463,7 @@ private fun TotalTile(label: String, value: String, fontMultiplier: Float, opaqu
         )
         Text(
             text = label,
-            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
+            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightMedium,
             color = GazeTokens.InkMuted,
         )

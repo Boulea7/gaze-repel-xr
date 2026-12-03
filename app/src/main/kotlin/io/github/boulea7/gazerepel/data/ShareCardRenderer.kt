@@ -153,7 +153,7 @@ object ShareCardRenderer {
         locale: LocaleTag,
         copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
     ) {
-        val panel = RectF(72f, 600f, WIDTH - 72f, 1052f)
+        val panel = RectF(72f, 588f, WIDTH - 72f, 1096f)
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ColorArgb(0x66423626)
             setShadowLayer(28f, 0f, 14f, ColorArgb(0x55423626))
@@ -174,21 +174,24 @@ object ShareCardRenderer {
         val s = result.stats
         // Hero score.
         val scoreLabel = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
-        drawTextCentered(canvas, copy.statScore, panel.centerX(), 688f, scoreLabel)
-        val scorePaint = textPaint(128f, Typeface.create("sans-serif", Typeface.BOLD), GazeTokens.InkPrimary.toArgb())
-        drawTextCentered(canvas, s.score.toString(), panel.centerX(), 812f, scorePaint)
+        drawTextCentered(canvas, copy.statScore, panel.centerX(), 676f, scoreLabel)
+        val scorePaint = textPaint(120f, Typeface.create("sans-serif", Typeface.BOLD), GazeTokens.InkPrimary.toArgb())
+        drawTextCentered(canvas, s.score.toString(), panel.centerX(), 800f, scorePaint)
 
         // Hairline.
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = GazeTokens.Hairline.toArgb()
             strokeWidth = 2f
         }
-        canvas.drawLine(150f, 852f, WIDTH - 150f, 852f, linePaint)
+        canvas.drawLine(150f, 846f, WIDTH - 150f, 846f, linePaint)
 
-        // 3 x 2 grid.
+        // 3 x 2 grid. Baselines are spaced so the 46sp bold row-1 numbers
+        // (cap top ~baseline-33) clear the 26sp row-0 labels' ink bottom
+        // (~baseline+6 for CJK / Latin descenders) by ~10px, and the last
+        // label stays inside the panel bottom (1096).
         val columns = floatArrayOf(252f, 540f, 828f)
-        val rowValueY = floatArrayOf(922f, 1000f)
-        val rowLabelY = floatArrayOf(966f, 1044f)
+        val rowValueY = floatArrayOf(912f, 1008f)
+        val rowLabelY = floatArrayOf(958f, 1054f)
         val items = listOf(
             s.repelled.toString() to copy.statRepelled,
             s.maxCombo.toString() to copy.statMaxCombo,
@@ -197,7 +200,7 @@ object ShareCardRenderer {
             "${s.durationMs / 1000}s" to copy.statDuration,
             s.ultimateCount.toString() to copy.statUltimate,
         )
-        val valuePaint = textPaint(52f, Typeface.create("sans-serif", Typeface.BOLD), GazeTokens.InkPrimary.toArgb())
+        val valuePaint = textPaint(46f, Typeface.create("sans-serif", Typeface.BOLD), GazeTokens.InkPrimary.toArgb())
         val labelPaint = textPaint(26f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
         items.forEachIndexed { index, (value, label) ->
             val col = index % 3
@@ -215,16 +218,16 @@ object ShareCardRenderer {
         val types = BlobType.entries
         val centers = floatArrayOf(150f, 345f, 540f, 735f, 930f)
         types.forEachIndexed { i, type ->
-            drawAndroidBlob(canvas, centers[i], 1150f, 74f, type, i * 0.7f)
+            drawAndroidBlob(canvas, centers[i], 1190f, 68f, type, i * 0.7f)
         }
     }
 
     private fun drawFooter(canvas: Canvas, tagline: String, footer: String) {
         val tagPaint = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkSecondary.toArgb())
-        drawTextCentered(canvas, tagline, WIDTH / 2f, 1262f, tagPaint)
+        drawTextCentered(canvas, tagline, WIDTH / 2f, 1296f, tagPaint)
         val footPaint = textPaint(24f, Typeface.create("sans-serif", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
         footPaint.letterSpacing = 0.06f
-        drawTextCentered(canvas, footer, WIDTH / 2f, 1312f, footPaint)
+        drawTextCentered(canvas, footer, WIDTH / 2f, 1338f, footPaint)
     }
 
     // ------------------------------------------------------------------

@@ -1,16 +1,24 @@
 package io.github.boulea7.gazerepel.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +33,7 @@ import com.pico.spatial.ui.design.icons.filled.VolumeNone
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.LocalContentColor
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.Lock
 import io.github.boulea7.gazerepel.core.FontScale
 import io.github.boulea7.gazerepel.core.LocaleTag
 import io.github.boulea7.gazerepel.i18n.GazeCopy
@@ -54,7 +63,9 @@ fun SettingsPanel(
     val settings = app.settings
     val fontMultiplier = settings.fontScale.multiplier
     val opaque = settings.reduceTransparency
+    var showPrivacy by remember { mutableStateOf(false) }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .width(GazeTokens.SubwindowWidth)
@@ -234,11 +245,22 @@ fun SettingsPanel(
                 fontWeight = GazeTokens.WeightRegular,
                 color = GazeTokens.InkSecondary,
             )
+            GazeGlassButton(
+                text = copy.privacyEntry,
+                onClick = {
+                    feedback.uiClick()
+                    showPrivacy = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = PicoIcons.Outlined.Lock,
+                iconContentDescription = null,
+                fontMultiplier = fontMultiplier,
+            )
         }
 
         Text(
             text = copy.settingsBackHint,
-            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
+            fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightRegular,
             color = GazeTokens.InkMuted,
         )
@@ -254,6 +276,76 @@ fun SettingsPanel(
             iconContentDescription = null,
             fontMultiplier = fontMultiplier,
         )
+    }
+
+        if (showPrivacy) {
+            PrivacyPolicyDialog(
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                opaque = opaque,
+                onClose = { showPrivacy = false },
+            )
+        }
+    }
+}
+
+/**
+ * In-panel simplified privacy statement (the full Chinese policy lives in the
+ * repository root PRIVACY.md). Rendered as an overlay inside the settings
+ * Subwindow so no network / external activity is needed.
+ */
+@Composable
+private fun PrivacyPolicyDialog(
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    opaque: Boolean,
+    onClose: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(GazeTokens.GlassScrim)
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(320.dp)
+                .heightIn(max = 580.dp)
+                .gazeGlassSurface(
+                    shape = RoundedCornerShape(GazeTokens.RadiusWindow),
+                    fill = GazeTokens.GlassWindowStrong,
+                    opaque = opaque,
+                    elevation = 12.dp,
+                )
+                .padding(GazeTokens.CardPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = copy.privacyTitle,
+                fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.InkPrimary,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = copy.privacyBody,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightRegular,
+                    color = GazeTokens.InkSecondary,
+                )
+            }
+            GazeGlassButton(
+                text = copy.settingsClose,
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                fontMultiplier = fontMultiplier,
+            )
+        }
     }
 }
 
@@ -297,7 +389,7 @@ private fun SettingSwitchRow(
             if (desc != null) {
                 Text(
                     text = desc,
-                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.94f,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightRegular,
                     color = GazeTokens.InkMuted,
                 )

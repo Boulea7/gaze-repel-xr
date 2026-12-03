@@ -88,9 +88,12 @@ class GameRulesTest {
         assertEquals(60_000L, Difficulty.EASY.durationMs)
         assertEquals(75_000L, Difficulty.NORMAL.durationMs)
         assertEquals(90_000L, Difficulty.HARD.durationMs)
-        assertEquals(16_000L, Difficulty.EASY.waveIntervalMs)
-        assertEquals(12_000L, Difficulty.NORMAL.waveIntervalMs)
-        assertEquals(9_000L, Difficulty.HARD.waveIntervalMs)
+        // Wave spacing is tuned together with GameRules.BASE_TRAVEL_MS so
+        // adjacent waves overlap and fullScreenThreshold is reachable
+        // (guarded by WaveOverlapTest).
+        assertEquals(10_000L, Difficulty.EASY.waveIntervalMs)
+        assertEquals(8_000L, Difficulty.NORMAL.waveIntervalMs)
+        assertEquals(6_000L, Difficulty.HARD.waveIntervalMs)
         assertEquals(0.75f, Difficulty.EASY.speedFactor, 1e-6f)
         assertEquals(1.00f, Difficulty.NORMAL.speedFactor, 1e-6f)
         assertEquals(1.25f, Difficulty.HARD.speedFactor, 1e-6f)

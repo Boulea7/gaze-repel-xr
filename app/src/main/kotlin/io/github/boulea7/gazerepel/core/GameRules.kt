@@ -62,8 +62,14 @@ object GameRules {
     /** First wave starts this long after PLAYING begins (stage settle-in). */
     const val FIRST_WAVE_DELAY_MS: Long = 1_200L
 
-    /** Base travel time at speed factor 1.0 (Normal), before per-blob variation. */
-    const val BASE_TRAVEL_MS: Long = 10_000L
+    /**
+     * Base travel time at speed factor 1.0 (Normal), before per-blob variation.
+     * Tuned so consecutive waves overlap enough to produce the designed
+     * "full screen" crowd moments (see WaveOverlapTest guard against
+     * Difficulty.fullScreenThreshold); the 2-3 sub-groups still appear as
+     * small clusters from the vanishing point.
+     */
+    const val BASE_TRAVEL_MS: Long = 15_000L
 
     /** Hard-difficulty fast small variant travel multiplier. */
     const val FAST_VARIANT_TRAVEL_FACTOR: Float = 0.72f

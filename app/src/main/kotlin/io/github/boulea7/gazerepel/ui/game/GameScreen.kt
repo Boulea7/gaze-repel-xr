@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -62,10 +63,27 @@ fun GameScreen(
     val app = GameApp.shared
     val engine = session.engine
     val copy = GazeStrings.forLocale(app.settings.locale)
+    // The long-lived frame-loop coroutine must read the latest locale instead
+    // of the copy captured at first composition (language switches happen in the
+    // pause → settings subwindow while this effect keeps running).
+    val copyState = rememberUpdatedState(copy)
     val fontMultiplier = app.settings.fontScale.multiplier
     val reducedMotion = app.settings.reducedMotion
     val navigator = LocalSpatialNavigator.current
     val scope = rememberCoroutineScope()
+
+    // HUD / pause-overlay entry to the independent Hall window: freeze the
+    // round first (the Hall is a separate OS window with its own back handler).
+    val openHallFromGame: () -> Unit = {
+        feedback.uiClick()
+        engine.pause()
+        feedback.pauseAudio()
+        openGazeHall(
+            navigator = navigator,
+            tab = HallTab.LEADERBOARD,
+            difficulty = engine.difficulty,
+        )
+    }
 
     val fx = remember(engine) { FxState() }
     var stageSize by remember(engine) { mutableStateOf(Size.Zero) }
@@ -106,8 +124,11 @@ fun GameScreen(
     // (spatial-lint SP-A11Y-001); this Compose handler remains as a local backup.
 
     // Fixed-step-ish frame loop: dt clamped to 50 ms inside the engine.
+    // Render/HUD work is gated by phase + FX activity so a paused or fully
+    // settled stage does not keep redrawing all blob vectors at refresh rate.
     LaunchedEffect(engine) {
         var lastNanos = withFrameNanos { it }
+        var lastPublishedPhase = engine.phase
         while (true) {
             val nowNanos = withFrameNanos { it }
             val dtMs = ((nowNanos - lastNanos) / 1_000_000L).coerceIn(0L, GameRules.MAX_FRAME_DT_MS)
@@ -122,13 +143,45 @@ fun GameScreen(
                     stageSize = stageSize,
                     feedback = feedback,
                     scope = scope,
-                    copy = copy,
-                    onRoundSettled = { result -> app.recordSettlement(result) },
+                    copy = copyState.value,
+                    onRoundSettled = { result ->
+                        feedback.settle()
+                        // Disk persistence runs off the frame/main thread and is
+                        // failure-isolated inside GameApp.recordSettlement.
+                        scope.launch {
+                            val recorded = withContext(Dispatchers.IO) {
+                                app.recordSettlement(result)
+                            }
+                            if (recorded == null) {
+                                app.showToast(copyState.value.settlementSaveFailedToast)
+                            } else if (recorded.newAchievements.isNotEmpty()) {
+                                delay(700)
+                                feedback.achievement()
+                            }
+                        }
+                    },
                 )
             }
-            if (engine.phase != GamePhase.PAUSED) fx.advance(dtMs)
-            session.publishHud(buildHud(engine))
-            frameTick += 1L
+
+            val phase = engine.phase
+            val fxWasBusy = fx.particles.isNotEmpty() ||
+                fx.shockwaves.isNotEmpty() || fx.banner != null
+            if (phase != GamePhase.PAUSED) fx.advance(dtMs)
+            val fxBusy = fx.particles.isNotEmpty() ||
+                fx.shockwaves.isNotEmpty() || fx.banner != null
+            val phaseChanged = phase != lastPublishedPhase
+            // Every simulation frame ticks; PAUSED only publishes the transition
+            // (so the overlay appears) and then stays frozen; SETTLED keeps
+            // ticking until the last particle / shockwave / banner drains, with
+            // one final tick on the drain frame to clear the canvas.
+            val animating = phase == GamePhase.COUNTDOWN ||
+                phase == GamePhase.PLAYING ||
+                (phase == GamePhase.SETTLED && (fxWasBusy || fxBusy))
+            if (phaseChanged || animating) {
+                session.publishHud(buildHud(engine))
+                frameTick += 1L
+                lastPublishedPhase = phase
+            }
         }
     }
 
@@ -163,6 +216,7 @@ fun GameScreen(
             hud = session.hud,
             copy = copy,
             fontMultiplier = fontMultiplier,
+            onOpenHall = openHallFromGame,
             onPause = {
                 feedback.uiClick()
                 engine.pause()
@@ -195,7 +249,15 @@ fun GameScreen(
                     ready = session.hud.ultimateReady,
                     screenFull = session.hud.screenFull,
                     reducedMotion = reducedMotion,
-                    onClick = { engine.activateUltimate() },
+                    onClick = {
+                        // The engine already no-ops an empty field without
+                        // spending energy; give gaze/click users explicit hint.
+                        if (engine.activeBlobCount() > 0) {
+                            engine.activateUltimate()
+                        } else {
+                            app.showToast(copy.ultimateNoTargets)
+                        }
+                    },
                     copy = copy,
                     fontMultiplier = fontMultiplier,
                 )
@@ -217,6 +279,7 @@ fun GameScreen(
                     app.startRound(engine.difficulty)
                 },
                 onSettings = { app.openSettings() },
+                onOpenHall = openHallFromGame,
                 onHome = {
                     feedback.uiClick()
                     onExitHome()
@@ -241,7 +304,16 @@ fun GameScreen(
                         when (outcome) {
                             is io.github.boulea7.gazerepel.state.ShareSaveOutcome.Success -> {
                                 feedback.uiConfirm()
-                                app.showToast(copy.shareSavedToast)
+                                if (outcome.newAchievementNames.isNotEmpty()) {
+                                    feedback.achievement()
+                                    app.showToast(
+                                        copy.shareAchievementToast(
+                                            outcome.newAchievementNames.joinToString("、"),
+                                        ),
+                                    )
+                                } else {
+                                    app.showToast(copy.shareSavedToast)
+                                }
                             }
 
                             io.github.boulea7.gazerepel.state.ShareSaveOutcome.Failure -> {
@@ -301,7 +373,7 @@ private fun handleGameEvents(
     feedback: GameFeedback,
     scope: kotlinx.coroutines.CoroutineScope,
     copy: GazeCopy,
-    onRoundSettled: (io.github.boulea7.gazerepel.core.RoundResult) -> io.github.boulea7.gazerepel.core.RecordedRound,
+    onRoundSettled: (io.github.boulea7.gazerepel.core.RoundResult) -> Unit,
 ) {
     val engine = session.engine
     val strings = copy
@@ -387,14 +459,9 @@ private fun handleGameEvents(
             }
 
             is GameEvent.RoundSettled -> {
-                val recorded = onRoundSettled(event.result)
-                feedback.settle()
-                if (recorded.newAchievements.isNotEmpty()) {
-                    scope.launch {
-                        delay(700)
-                        feedback.achievement()
-                    }
-                }
+                // The screen owns persistence (IO dispatcher + failure toast)
+                // and the delayed achievement jingle based on the record.
+                onRoundSettled(event.result)
             }
 
             is GameEvent.CountdownTick, is GameEvent.TargetLocked -> Unit

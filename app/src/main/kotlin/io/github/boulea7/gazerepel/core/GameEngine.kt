@@ -213,31 +213,42 @@ class GameEngine(
 
     /**
      * Submit a repel for [requestedId] (pinch / trigger / Space / Enter).
-     * When null, the engine uses the locked target then the raw hover target.
+     * When null, the latest input intent wins: the raw hover / keyboard-cycle
+     * target first, then the debounced lock. The 120 ms lock debounce gates
+     * charge fill and [GameEvent.TargetLocked] only — it must never route a
+     * quick keyboard release to a stale locked blob. Candidates that no longer
+     * have an active body are skipped so a dead crosshair does not swallow the
+     * input while another target is still available.
      * Returns the outcome, or null when the round is not playing or no active
      * target exists.
      */
     fun repel(requestedId: Long? = null): RepelOutcome? {
         if (phase != GamePhase.PLAYING) return null
-        val id = requestedId ?: lockedTargetId ?: hoveredTargetId
-        val blob = id?.let { findActiveBlob(it) } ?: return null
+        val id = requestedId
+            ?: hoveredTargetId?.takeIf { findActiveBlob(it) != null }
+            ?: lockedTargetId?.takeIf { findActiveBlob(it) != null }
+            ?: return null
+        val blob = findActiveBlob(id) ?: return null
         return applyRepel(blob, viaUltimate = false, grantEnergy = true)
     }
 
     /**
-     * Release the screen-clearing ultimate when energy is full. Every active
-     * blob is repelled with normal scoring; energy is reset to zero and the
-     * ultimate count increments. Ultimate-cleared repels do not re-grant energy.
-     * Returns the per-blob outcomes (empty when the ultimate is not available).
+     * Release the screen-clearing ultimate when energy is full AND at least one
+     * blob is active. Every active blob is repelled with normal scoring; energy
+     * is reset to zero and the ultimate count increments. An empty field is a
+     * no-op: no energy is spent, no count/event/feedback is produced (SPEC §4.3
+     * step 10 semantics — the ultimate clears the whole screen of blobs).
+     * Returns the per-blob outcomes (empty when unavailable or the field is empty).
      */
     fun activateUltimate(): List<RepelOutcome> {
         if (phase != GamePhase.PLAYING) return emptyList()
         if (energy < GameRules.ULTIMATE_ENERGY_MAX) return emptyList()
+        val targets = blobs.filter { it.isActive() }
+        if (targets.isEmpty()) return emptyList()
 
         energy = 0
         ultimateCount += 1
 
-        val targets = blobs.filter { it.isActive() }
         val outcomes = targets.map { blob ->
             applyRepel(blob, viaUltimate = true, grantEnergy = false)
         }

@@ -245,6 +245,113 @@ class GameEngineTest {
         assertEquals(ids.last(), e.cycleHoverTarget(forward = false))
     }
 
+    @Test
+    fun repelWithoutIdUsesLatestCycledTargetBeforeStaleLock() {
+        // Regression for the stale-lock routing bug: after locking A for the
+        // 120 ms debounce, cycling the keyboard crosshair to B and immediately
+        // submitting a no-arg repel must hit B (the latest hover intent), not
+        // the lock that has not caught up yet.
+        val e = engine(seed = 123L)
+        startPlaying(e)
+        e.advanceTime(2_000L)
+        val ids = e.activeBlobs().map { it.id }
+        assertTrue("need at least two spawned blobs", ids.size >= 2)
+        val a = ids.first()
+        val b = ids[1]
+
+        e.setHoverTarget(a)
+        // advanceTime drains events through step(), so inspect its returned list.
+        val lockEvents = e.advanceTime(200L) // crosses the 120 ms lock debounce -> lockedTargetId = A
+        assertTrue(lockEvents.any { it is GameEvent.TargetLocked && it.blobId == a })
+
+        assertEquals(b, e.cycleHoverTarget(forward = true))
+        val outcome = e.repel()
+        assertNotNull("no-arg repel after cycle must not be swallowed", outcome)
+        checkNotNull(outcome)
+        assertEquals("must commit the freshly cycled target B", b, outcome.blobId)
+        assertEquals(1, e.repelledCount)
+        val aState = e.allBlobs().first { it.id == a }.state
+        assertTrue(
+            "stale locked target A must not have been repelled (was $aState)",
+            aState == BlobState.DRIFTING || aState == BlobState.TARGETED,
+        )
+    }
+
+    @Test
+    fun repelWithoutIdSkipsDeadHoverAndFallsBackToActiveLock() {
+        val e = engine(seed = 123L)
+        startPlaying(e)
+        e.advanceTime(2_000L)
+        val ids = e.activeBlobs().map { it.id }
+        val a = ids.first()
+        val b = ids[1]
+
+        e.setHoverTarget(a)
+        e.advanceTime(200L)
+        e.drainEvents()
+
+        // Cycle to B and repel it explicitly; the raw hover stays on the now
+        // terminal B while the debounced lock still points at active A.
+        e.cycleHoverTarget(forward = true)
+        assertNotNull(e.repel(b))
+        assertEquals(BlobState.REPELLED, e.allBlobs().first { it.id == b }.state)
+
+        val outcome = e.repel()
+        assertNotNull(outcome)
+        assertEquals(a, outcome?.blobId)
+    }
+
+    @Test
+    fun ultimateOnEmptyFieldIsNoOpAndKeepsEnergyAndCount() {
+        // Regression: the ultimate used to fire whenever energy was full even
+        // with zero active blobs, spending energy, counting the ultimate and
+        // emitting UltimateReleased(0) (which triggered full clear feedback).
+        val e = engine(difficulty = Difficulty.NORMAL, seed = 11L)
+        startPlaying(e)
+
+        var guard = 0
+        while (e.energy < GameRules.ULTIMATE_ENERGY_MAX && guard < 400) {
+            guard++
+            repelAllActive(e)
+            e.advanceTime(100L)
+        }
+        assertEquals(GameRules.ULTIMATE_ENERGY_MAX, e.energy)
+
+        // Repel every currently active blob without stepping the schedule, so
+        // the field is empty while energy is still full.
+        repelAllActive(e)
+        assertEquals(0, e.activeBlobCount())
+
+        val outcomes = e.activateUltimate()
+        assertTrue("empty-field ultimate must produce no outcomes", outcomes.isEmpty())
+        assertEquals("energy must not be spent on an empty field", 100, e.energy)
+        assertEquals("ultimate count must not increment", 0, e.ultimateCount)
+        assertTrue(
+            "no UltimateReleased event may be emitted",
+            e.drainEvents().none { it is GameEvent.UltimateReleased },
+        )
+
+        // With a blob present the same full energy still clears the field.
+        // Poll for the next wave (the schedule has gaps between waves), using
+        // the same wait pattern as the full-energy ultimate test.
+        var wait = 0
+        while (e.activeBlobCount() == 0 && wait < 300) {
+            e.advanceTime(100L)
+            wait++
+        }
+        val expectedTargets = e.activeBlobCount()
+        assertTrue("expected blobs for the real ultimate after waiting", expectedTargets > 0)
+        val clear = e.activateUltimate()
+        assertEquals(expectedTargets, clear.size)
+        assertTrue(clear.all { it.viaUltimate })
+        assertTrue(e.activeBlobs().isEmpty())
+        assertEquals(0, e.energy)
+        assertEquals(1, e.ultimateCount)
+        val ultimateEvents = e.drainEvents().filterIsInstance<GameEvent.UltimateReleased>()
+        assertEquals(1, ultimateEvents.size)
+        assertEquals(expectedTargets, ultimateEvents.single().repelledCount)
+    }
+
     // ------------------------------------------------------------------
     // Combo / milestones / energy
     // ------------------------------------------------------------------

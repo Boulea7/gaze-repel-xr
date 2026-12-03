@@ -236,3 +236,18 @@ data class Settings(val locale: LocaleTag, val reduceTransparency: Boolean,
 
 - [ ] 飞行模式下启动、完整对局、排行榜/成就、保存图片全部可用；Gradle `--offline` 构建可复现。
 - [ ] 仅提交本仓库改动；提交信息为英文 conventional commits 并带规定 Co-Authored-By 行；不 push；头显验证由用户执行并回填结果。
+
+### 15.6 2026-12-04 评审修复轮验证记录
+
+本轮 22 项评审意见已逐条处理并提交本地 commit（不 push）。自动化证据：
+
+- 规定命令（JDK21 temurin-21 + 本机 Android SDK，`--offline assembleDebug testDebugUnitTest`）全绿；另跑 `assembleRelease` 成功产出未签名 APK。
+- JVM 单测 76 个全部通过（0 failure/error/skip），含本轮新增 `WaveOverlapTest`（种子扫描证明三档难度均能达到满屏阈值 8/10/12，seed=7 精确峰值 9/10/15 钉测）、`GameEngineStabilityTest`（30 个确定性脚本对局跨三难度、含无 id 循环目标与空场大招路径，全部 SETTLED 且不变量成立）、`GameAppPersistenceTest`（持久化失败隔离：坏路径返回 null、不抛异常、结算仍可查看），以及 stale-lock 最新意图路由、空场大招不耗能量/计数等回归用例。
+- `python3 -I tools/test_vibelab_check.py` 39 项全过；`python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk` 汇总 PASS 20 · WARN 0 · FAIL 0（含商店物料精确尺寸/体积、占位符扫描、zipalign -P 16 与 arm64 16KB ELF 对齐）。
+- 商店物料已全部换为本项目原创 BlobArt 品牌图（`tools/make_brand_art.py` + 暖色调 `tools/make_icon.py`），R1001 `layer_0` 内切圆 alpha=255 校验通过。
+
+仍由仓库所有者在真机/账户侧完成、本轮按纪律未执行（故 15.3/15.4 及 15.5 中真机相关方框保持未勾选，不得代勾）：
+
+1. 在 PICO Space Pro 上按 15.3/15.4 走查眼动蓄力/捏合、三输入路径、Hall 双窗口、MediaStore 分享图、设置持久化与 30 分钟稳定性，并回填方框与结果；`GameEngineStabilityTest` 仅是 JVM 侧脚本对局对应物，不能替代头显验收。
+2. 用真机 2560×1440 截图替换 `store/detail-1.jpg` 并按需补 `detail-2.jpg`…`detail-7.jpg`。
+3. 在 GitHub 创建公开仓库 `Boulea7/gaze-repel-xr`（当前本地无 remote）并推送本 commit，随后在 Vibe Lab 表单填写完整 40 位 Commit SHA。

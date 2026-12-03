@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Grid
 import com.pico.spatial.ui.design.icons.filled.Gear
 import com.pico.spatial.ui.design.icons.outlined.PlayerPlay
 import io.github.boulea7.gazerepel.i18n.GazeCopy
@@ -39,6 +40,7 @@ fun PauseOverlay(
     onResume: () -> Unit,
     onRestart: () -> Unit,
     onSettings: () -> Unit,
+    onOpenHall: () -> Unit,
     onHome: () -> Unit,
 ) {
     Box(
@@ -100,6 +102,14 @@ fun PauseOverlay(
                     fontMultiplier = fontMultiplier,
                 )
             }
+            GazeGlassButton(
+                text = copy.hallButton,
+                onClick = onOpenHall,
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = PicoIcons.Filled.Grid,
+                iconContentDescription = null,
+                fontMultiplier = fontMultiplier,
+            )
             // Abandoning the round is separated by the 24dp destructive gap.
             Spacer(modifier = Modifier.height(GazeTokens.DestructiveGap - GazeTokens.GapMin))
             GazeGlassButton(

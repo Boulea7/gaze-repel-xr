@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.GamePhase
 import io.github.boulea7.gazerepel.core.GameRepository
+import io.github.boulea7.gazerepel.core.GameRules
 import io.github.boulea7.gazerepel.core.Leaderboard
 import io.github.boulea7.gazerepel.core.Profile
 import io.github.boulea7.gazerepel.core.RecordedRound
@@ -15,6 +16,7 @@ import io.github.boulea7.gazerepel.core.Settings
 import io.github.boulea7.gazerepel.data.MediaStoreSaver
 import io.github.boulea7.gazerepel.data.SettingsStore
 import io.github.boulea7.gazerepel.data.ShareCardRenderer
+import io.github.boulea7.gazerepel.i18n.GazeStrings
 
 /** Tabs of the independent GazeRepelHall window. */
 enum class HallTab { LEADERBOARD, ACHIEVEMENTS }
@@ -101,6 +103,13 @@ class GameApp {
     /** Registered by the composed GameScreen; implements game-layer back routing. */
     var gameBackHandler: (() -> Boolean)? = null
 
+    /**
+     * Registered by the independent Hall window's composition; implements the
+     * Hall-layer back routing (close the Hall window instead of finishing the
+     * whole Activity when the Hall is the focused window).
+     */
+    var hallBackHandler: (() -> Boolean)? = null
+
     fun bootstrap(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -171,14 +180,37 @@ class GameApp {
         gameBackHandler = null
     }
 
-    /** Records a settled round into JSON + observable state; returns the record. */
-    fun recordSettlement(result: RoundResult): RecordedRound {
-        val recorded = repository.recordRound(result)
-        board = recorded.leaderboard
-        profile = recorded.profile
-        lastSettlement = recorded
-        lastNewRecord = isTopRank(result)
-        return recorded
+    /**
+     * Records a settled round into JSON + observable state. Persistence is
+     * failure-isolated: an IOException from the atomic JSON stores must never
+     * propagate into the frame-loop coroutine (which would freeze the canvas or
+     * crash at the end of a round). On failure the engine result is still exposed
+     * via a fallback [RecordedRound] so the settlement card renders, [dataError]
+     * is set for the Hall error state and the caller shows a save-failed toast.
+     * Returns the recorded round on success, null when persistence failed.
+     *
+     * Callers invoke this on [kotlinx.coroutines.Dispatchers.IO] so the disk
+     * writes never run on the frame/main thread.
+     */
+    fun recordSettlement(result: RoundResult): RecordedRound? {
+        return try {
+            val recorded = repository.recordRound(result)
+            board = recorded.leaderboard
+            profile = recorded.profile
+            lastSettlement = recorded
+            lastNewRecord = isTopRank(result)
+            recorded
+        } catch (t: Throwable) {
+            dataError = t.message ?: "storage unavailable"
+            lastSettlement = RecordedRound(
+                result = result,
+                leaderboard = board,
+                profile = profile,
+                newAchievements = emptyList(),
+            )
+            lastNewRecord = false
+            null
+        }
     }
 
     fun refreshData() {
@@ -241,15 +273,18 @@ class GameApp {
     }
 
     /**
-     * Back hierarchy (SPEC §4.2): settings layer first, then the active game
-     * layer (pause/resume/countdown/settled→home), then false so the Activity
-     * closes the app at HOME.
+     * Back hierarchy (SPEC §4.2): settings layer first, then the independent
+     * Hall window (its own back handler closes only that window), then the
+     * active game layer (pause/resume/countdown/settled→home), then false so
+     * the Activity closes the app at HOME.
      */
     fun handleBackNavigation(): Boolean {
         if (settingsOpen) {
             closeSettings()
             return true
         }
+        val hallHandler = hallBackHandler
+        if (hallHandler != null && hallOpen) return hallHandler()
         val handler = gameBackHandler
         if (handler != null) return handler()
         return false
@@ -301,7 +336,13 @@ class GameApp {
             android.view.KeyEvent.KEYCODE_E,
             android.view.KeyEvent.KEYCODE_F -> {
                 if (engine.phase == GamePhase.PLAYING) {
-                    engine.activateUltimate()
+                    // Empty-field ultimate is a no-op at the engine level; give
+                    // keyboard/automation users the same hint as the button.
+                    if (engine.activeBlobCount() > 0) {
+                        engine.activateUltimate()
+                    } else if (engine.energy >= GameRules.ULTIMATE_ENERGY_MAX) {
+                        showToast(GazeStrings.forLocale(settings.locale).ultimateNoTargets)
+                    }
                     true
                 } else {
                     false

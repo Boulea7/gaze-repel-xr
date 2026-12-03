@@ -81,6 +81,13 @@ data class GazeCopy(
     val backHomeButton: String,
     val shareSavedToast: String,
     val shareFailedToast: String,
+    val shareAchievementToast: (names: String) -> String,
+    val settlementSaveFailedToast: String,
+    val ultimateNoTargets: String,
+    // Privacy / about
+    val privacyEntry: String,
+    val privacyTitle: String,
+    val privacyBody: String,
     // Hall
     val hallTitle: String,
     val hallTabLeaderboard: String,
@@ -236,6 +243,9 @@ object GazeStrings {
         backHomeButton = "返回主页",
         shareSavedToast = "已保存到相册 Pictures/GazeRepel",
         shareFailedToast = "保存失败，请重试",
+        shareAchievementToast = { names -> "分享图已保存，解锁新成就：$names" },
+        settlementSaveFailedToast = "战绩保存失败，本局结算仍可查看",
+        ultimateNoTargets = "暂无团子，等它们飘来再放大招",
         hallTitle = "排行榜与成就墙",
         hallTabLeaderboard = "排行榜",
         hallTabAchievements = "成就墙",
@@ -277,6 +287,19 @@ object GazeStrings {
         setHapticsDesc = "仅在满蓄、击退、漏接等刻意事件震动，悬停零震动",
         aboutTitle = "关于与素材许可",
         aboutBody = "眼神退退退 v0.1.0 · 纯离线、无网络权限。\n团子形象为原创矢量绘制；音效全部为 CC0，来源与许可见仓库 ASSET_CREDITS.md。",
+        privacyEntry = "隐私政策",
+        privacyTitle = "隐私政策（简版）",
+        privacyBody = """
+            眼神退退退是纯离线应用：
+            · 不申请 INTERNET 网络权限，不发起任何网络请求；
+            · 不收集姓名、手机号、位置等个人信息，无统计、广告或账号 SDK；
+            · 排行榜与成就仅保存在应用私有目录 filesDir/gazerepel 的两个 JSON 文件；
+            · 分享图仅经 MediaStore 写入系统相册 Pictures/GazeRepel，不联网上传；
+            · PICO Spatial SDK 是头显平台运行时，不携带本应用的个人数据；
+            · 卸载应用或清除应用数据即可删除全部本地记录；
+            · 联系渠道：GitHub 仓库 Issues（github.com/Boulea7/gaze-repel-xr）。
+            完整政策见仓库根目录 PRIVACY.md。
+        """.trimIndent(),
         settingsClose = "关闭",
         settingsBackHint = "手柄 Y/B 或系统返回键可关闭本面板",
         shareBrand = "眼神退退退",
@@ -354,6 +377,9 @@ object GazeStrings {
         backHomeButton = "Main menu",
         shareSavedToast = "Saved to Gallery (Pictures/GazeRepel)",
         shareFailedToast = "Save failed, please try again",
+        shareAchievementToast = { names -> "Share card saved — new achievement: $names" },
+        settlementSaveFailedToast = "Could not save the record; the result is still shown",
+        ultimateNoTargets = "No blobs yet — wait for the wave",
         hallTitle = "Leaderboard & Achievement Wall",
         hallTabLeaderboard = "Ranks",
         hallTabAchievements = "Awards",
@@ -395,6 +421,19 @@ object GazeStrings {
         setHapticsDesc = "Only deliberate events vibrate; hover is silent",
         aboutTitle = "About & credits",
         aboutBody = "Gaze Repel v0.1.0 · Fully offline, no network permission.\nBlob art is original vector drawing; all sounds are CC0 — see ASSET_CREDITS.md.",
+        privacyEntry = "Privacy policy",
+        privacyTitle = "Privacy policy (summary)",
+        privacyBody = """
+            Gaze Repel is fully offline:
+            · No INTERNET permission and no network requests;
+            · No personal data collection, analytics, ads or accounts;
+            · Leaderboard and achievements live only in private filesDir/gazerepel JSON files;
+            · Share cards are written to Gallery Pictures/GazeRepel via MediaStore, never uploaded;
+            · The PICO Spatial SDK is the headset platform runtime;
+            · Uninstall or clear app data to remove all local records;
+            · Contact: GitHub Issues at github.com/Boulea7/gaze-repel-xr.
+            Full policy: PRIVACY.md in the repository root.
+        """.trimIndent(),
         settingsClose = "Close",
         settingsBackHint = "Controller Y/B or system back closes this panel",
         shareBrand = "Gaze Repel",

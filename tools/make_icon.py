@@ -216,15 +216,20 @@ def draw_default_source(path: Path, accent: tuple[int, int, int]) -> None:
 # Layer construction
 # --------------------------------------------------------------------------- #
 
-def build_background_layer(accent: tuple[int, int, int]) -> Image.Image:
+def build_background_layer(
+    accent: tuple[int, int, int],
+    bg_top: tuple[int, int, int] = (255, 255, 255),
+    bg_bottom: tuple[int, int, int] = (224, 235, 255),
+) -> Image.Image:
     """icon_3d_layer_0: opaque inscribed-circle liquid-glass disk (R1001 bg)."""
     layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     grad = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 255), (224, 235, 255, 255)
+        SIZE, (bg_top[0], bg_top[1], bg_top[2], 255),
+        (bg_bottom[0], bg_bottom[1], bg_bottom[2], 255),
     )
     layer.paste(grad, (0, 0), circle_mask())
 
-    # Cool blue ambient glows (centered, soft; the final circle mask clips them).
+    # Ambient glows in the brand accent + a soft complementary light.
     glow1 = radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, accent, 64)
     glow2 = radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, (120, 170, 255), 52)
     layer = Image.alpha_composite(layer, glow1)
@@ -236,7 +241,11 @@ def build_background_layer(accent: tuple[int, int, int]) -> Image.Image:
     return layer
 
 
-def build_plate_layer(accent: tuple[int, int, int]) -> Image.Image:
+def build_plate_layer(
+    accent: tuple[int, int, int],
+    plate_top: tuple[int, int, int] = (255, 255, 255),
+    plate_bottom: tuple[int, int, int] = (228, 238, 255),
+) -> Image.Image:
     """icon_3d_layer_1: glass orbit ring + rounded window plate."""
     layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 
@@ -278,9 +287,10 @@ def build_plate_layer(accent: tuple[int, int, int]) -> Image.Image:
     shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(26)))
     layer = Image.alpha_composite(layer, shadow)
 
-    # Glass plate fill (near-opaque white -> pale blue).
+    # Glass plate fill (near-opaque white -> pale tint).
     plate_grad = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 240), (228, 238, 255, 226)
+        SIZE, (plate_top[0], plate_top[1], plate_top[2], 240),
+        (plate_bottom[0], plate_bottom[1], plate_bottom[2], 226),
     )
     plate = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     plate.paste(plate_grad, (0, 0), plate_mask)
@@ -468,7 +478,16 @@ def write_drawables_xml(res_values: Path) -> None:
 # Main pipeline
 # --------------------------------------------------------------------------- #
 
-def run_pipeline(root: Path, source_path: Path, accent: tuple[int, int, int]) -> int:
+def run_pipeline(
+    root: Path,
+    source_path: Path,
+    accent: tuple[int, int, int],
+    bg_top: tuple[int, int, int] = (255, 255, 255),
+    bg_bottom: tuple[int, int, int] = (224, 235, 255),
+    plate_top: tuple[int, int, int] = (255, 255, 255),
+    plate_bottom: tuple[int, int, int] = (228, 238, 255),
+    flat_bottom: tuple[int, int, int] = (214, 228, 255),
+) -> int:
     store = root / "store"
     drawable = root / "app/src/main/res/drawable"
     mipmap = root / "app/src/main/res/mipmap-xxxhdpi"
@@ -478,8 +497,8 @@ def run_pipeline(root: Path, source_path: Path, accent: tuple[int, int, int]) ->
 
     print(f"[..] source: {source_path}")
     source_layer = load_source_layer(source_path)
-    background = build_background_layer(accent)
-    plate = build_plate_layer(accent)
+    background = build_background_layer(accent, bg_top, bg_bottom)
+    plate = build_plate_layer(accent, plate_top, plate_bottom)
 
     # Canonical suffix convention: _0 = opaque background (R1001 redline layer),
     # _1 = middle glass plate/ring, _2 = front source mark.
@@ -504,7 +523,8 @@ def run_pipeline(root: Path, source_path: Path, accent: tuple[int, int, int]) ->
 
     # Flat full-bleed composite for the upload JPG and the Android launcher icon.
     flat_bg = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 255), (214, 228, 255, 255)
+        SIZE, (255, 255, 255, 255),
+        (flat_bottom[0], flat_bottom[1], flat_bottom[2], 255),
     ).convert("RGBA")
     flat_bg = Image.alpha_composite(
         flat_bg, radial_glow(SIZE, (CENTER, CENTER), CIRCLE_R, accent, 56)
@@ -563,6 +583,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Write the built-in Hello Space default mark to PATH (or the default source path) and exit.",
     )
     parser.add_argument("--accent", type=hex_rgb, default=hex_rgb("#2E5BFF"), help="Brand accent #RRGGBB")
+    parser.add_argument("--bg-top", type=hex_rgb, default=hex_rgb("#FFFFFF"), help="R1001 disk gradient top")
+    parser.add_argument("--bg-bottom", type=hex_rgb, default=hex_rgb("#E0EBFF"), help="R1001 disk gradient bottom")
+    parser.add_argument("--plate-top", type=hex_rgb, default=hex_rgb("#FFFFFF"), help="Glass plate gradient top")
+    parser.add_argument("--plate-bottom", type=hex_rgb, default=hex_rgb("#E4EEFF"), help="Glass plate gradient bottom")
+    parser.add_argument("--flat-bottom", type=hex_rgb, default=hex_rgb("#D6E4FF"), help="Flat launcher/JPG gradient bottom")
     parser.add_argument("--check", action="store_true", help="Only verify existing generated assets.")
     args = parser.parse_args(argv)
 
@@ -583,7 +608,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check: background_ok={ok} icon_jpg_ok={jpg_ok}")
         return 0 if ok and jpg_ok else 1
 
-    return run_pipeline(root, source, args.accent)
+    return run_pipeline(
+        root, source, args.accent,
+        bg_top=args.bg_top, bg_bottom=args.bg_bottom,
+        plate_top=args.plate_top, plate_bottom=args.plate_bottom,
+        flat_bottom=args.flat_bottom,
+    )
 
 
 if __name__ == "__main__":

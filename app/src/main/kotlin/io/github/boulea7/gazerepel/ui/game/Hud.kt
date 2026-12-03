@@ -41,6 +41,7 @@ import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.filled.Clock
+import com.pico.spatial.ui.design.icons.filled.Grid
 import com.pico.spatial.ui.design.icons.outlined.PlayerPause
 import io.github.boulea7.gazerepel.i18n.GazeCopy
 import io.github.boulea7.gazerepel.state.HudSnapshot
@@ -75,6 +76,7 @@ fun GameHudTopBar(
     hud: HudSnapshot,
     copy: GazeCopy,
     fontMultiplier: Float,
+    onOpenHall: () -> Unit,
     onPause: () -> Unit,
 ) {
     val opaque = GameApp.shared.settings.reduceTransparency
@@ -109,7 +111,7 @@ fun GameHudTopBar(
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
                     text = copy.scoreLabel,
-                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier) * 0.92f,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightMedium,
                     color = GazeTokens.InkMuted,
                 )
@@ -168,6 +170,24 @@ fun GameHudTopBar(
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = if (hud.ultimateReady) GazeTokens.AccentStrong else GazeTokens.InkSecondary,
+            )
+        }
+
+        // Hall (local leaderboard + achievement wall) entry reachable mid-round;
+        // the caller pauses the round before opening the independent window.
+        Button(
+            onClick = onOpenHall,
+            modifier = Modifier.gazeHitTarget(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (opaque) Color.White else GazeTokens.GlassPill,
+                contentColor = GazeTokens.InkPrimary,
+            ),
+        ) {
+            Icon(
+                imageVector = PicoIcons.Filled.Grid,
+                contentDescription = copy.hallButton,
+                tint = GazeTokens.InkPrimary,
+                modifier = Modifier.size(26.dp),
             )
         }
 

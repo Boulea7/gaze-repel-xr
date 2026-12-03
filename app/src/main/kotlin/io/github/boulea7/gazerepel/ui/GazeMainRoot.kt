@@ -90,12 +90,20 @@ fun GazeMainRoot() {
 
         GazeToastHost(modifier = Modifier.padding(top = 18.dp))
 
-        GazeBottomAugment(
-            copy = copy,
-            fontMultiplier = fontMultiplier,
-            feedback = feedback,
-            followPoints = followPoints,
-        )
+        // The pause and settlement overlays already carry their own status and
+        // actions and are near-full-height modals; the persistent bottom capsule
+        // would project onto their bottom button rows and duplicate the settled
+        // score, so it is hidden for those phases (HOME / COUNTDOWN / PLAYING
+        // keep the gaze hint, energy and HOME language/settings controls).
+        val bottomPhase = app.session?.hud?.phase
+        if (bottomPhase != GamePhase.PAUSED && bottomPhase != GamePhase.SETTLED) {
+            GazeBottomAugment(
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                feedback = feedback,
+                followPoints = followPoints,
+            )
+        }
 
         if (app.settingsOpen) {
             Subwindow(

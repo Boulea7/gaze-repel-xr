@@ -32,9 +32,9 @@ class WaveDirectorTest {
     @Test
     fun waveCountAndPerWaveCountsFollowDifficultyTable() {
         val expectedWaves = mapOf(
-            Difficulty.EASY to 4,   // starts 1.2 / 17.2 / 33.2 / 49.2 s
-            Difficulty.NORMAL to 7, // 1.2 + 12k, k=0..6 (last 73.2 s)
-            Difficulty.HARD to 10,  // 1.2 + 9k,  k=0..9 (last 82.2 s)
+            Difficulty.EASY to 6,   // starts 1.2 / 11.2 / 21.2 / 31.2 / 41.2 / 51.2 s
+            Difficulty.NORMAL to 10, // 1.2 + 8k, k=0..9 (last 73.2 s)
+            Difficulty.HARD to 15,  // 1.2 + 6k,  k=0..14 (last 85.2 s)
         )
         for (d in Difficulty.entries) {
             val plan = WaveDirector(d, 7L).plan()
@@ -102,11 +102,12 @@ class WaveDirectorTest {
 
     /**
      * Characterization snapshot: pins the exact deterministic schedule for
-     * NORMAL / seed 42 (33 blobs across 7 waves) so any deliberate tuning of the
-     * wave algorithm updates this fixture explicitly. Timings were reviewed
-     * against the SPEC §4.1 table: wave starts at 1200 + 12000*w ms plus the
+     * NORMAL / seed 42 (46 blobs across 10 waves) so any deliberate tuning of
+     * the wave algorithm updates this fixture explicitly. Timings were reviewed
+     * against the overlap-tuned table: wave starts at 1200 + 8000*w ms plus the
      * 2–3 sub-group delays, counts are 4–5 per wave, travel times sit around
-     * the 10 s Normal baseline with ±10% variation.
+     * the 15 s Normal baseline with ±10% variation so adjacent waves overlap
+     * and the fullScreenThreshold (10) is reachable (WaveOverlapTest).
      */
     @Test
     fun normalSeed42PinnedSnapshot() {
@@ -115,39 +116,52 @@ class WaveDirectorTest {
             "${it.wave}|${it.spawnAtMs}|${it.type.id}|lane=${String.format(Locale.US, "%.4f", it.laneX)}|travel=${it.travelMs}|fast=${it.fastVariant}"
         }
         val expected = """
-            0|1241|unread|lane=0.2350|travel=10955|fast=false
-            0|1241|monday|lane=0.6740|travel=10885|fast=false
-            0|1792|monday|lane=0.1686|travel=10345|fast=false
-            0|1792|monday|lane=0.2062|travel=9383|fast=false
-            1|13390|overtime|lane=0.4879|travel=10398|fast=false
-            1|13390|overtime|lane=0.1326|travel=10815|fast=false
-            1|13390|overtime|lane=0.7115|travel=9282|fast=false
-            1|13961|unread|lane=0.3146|travel=9910|fast=false
-            1|13961|deadline|lane=0.1374|travel=9834|fast=false
-            2|25240|unread|lane=0.8288|travel=9414|fast=false
-            2|25240|monday|lane=0.2833|travel=10299|fast=false
-            2|25876|alarm|lane=0.7810|travel=9778|fast=false
-            2|25876|monday|lane=0.5309|travel=10609|fast=false
-            2|26321|deadline|lane=0.2666|travel=10909|fast=false
-            3|37378|deadline|lane=0.2774|travel=9095|fast=false
-            3|37378|alarm|lane=0.2038|travel=9300|fast=false
-            3|37809|overtime|lane=0.6541|travel=10675|fast=false
-            3|37809|alarm|lane=0.6175|travel=10932|fast=false
-            3|38435|unread|lane=0.6983|travel=10247|fast=false
-            4|49371|deadline|lane=0.3681|travel=10485|fast=false
-            4|49371|alarm|lane=0.4908|travel=10490|fast=false
-            4|49815|monday|lane=0.2664|travel=9582|fast=false
-            4|49815|unread|lane=0.1499|travel=10813|fast=false
-            4|50459|overtime|lane=0.4970|travel=10561|fast=false
-            5|61270|deadline|lane=0.6453|travel=9512|fast=false
-            5|61270|unread|lane=0.4371|travel=9909|fast=false
-            5|61877|unread|lane=0.4748|travel=9927|fast=false
-            5|62303|overtime|lane=0.3871|travel=9734|fast=false
-            6|73244|deadline|lane=0.2374|travel=9090|fast=false
-            6|73244|unread|lane=0.2054|travel=9425|fast=false
-            6|73244|overtime|lane=0.5650|travel=9394|fast=false
-            6|73796|deadline|lane=0.6275|travel=9328|fast=false
-            6|73796|overtime|lane=0.1980|travel=9929|fast=false
+            0|1241|unread|lane=0.2350|travel=16432|fast=false
+            0|1241|monday|lane=0.6740|travel=16328|fast=false
+            0|1792|monday|lane=0.1686|travel=15517|fast=false
+            0|1792|monday|lane=0.2062|travel=14074|fast=false
+            1|9390|overtime|lane=0.4879|travel=15598|fast=false
+            1|9390|overtime|lane=0.1326|travel=16223|fast=false
+            1|9390|overtime|lane=0.7115|travel=13924|fast=false
+            1|9961|unread|lane=0.3146|travel=14866|fast=false
+            1|9961|deadline|lane=0.1374|travel=14751|fast=false
+            2|17240|unread|lane=0.8288|travel=14121|fast=false
+            2|17240|monday|lane=0.2833|travel=15449|fast=false
+            2|17876|alarm|lane=0.7810|travel=14667|fast=false
+            2|17876|monday|lane=0.5309|travel=15913|fast=false
+            2|18321|deadline|lane=0.2666|travel=16364|fast=false
+            3|25378|deadline|lane=0.2774|travel=13643|fast=false
+            3|25378|alarm|lane=0.2038|travel=13950|fast=false
+            3|25809|overtime|lane=0.6541|travel=16013|fast=false
+            3|25809|alarm|lane=0.6175|travel=16398|fast=false
+            3|26435|unread|lane=0.6983|travel=15371|fast=false
+            4|33371|deadline|lane=0.3681|travel=15728|fast=false
+            4|33371|alarm|lane=0.4908|travel=15736|fast=false
+            4|33815|monday|lane=0.2664|travel=14373|fast=false
+            4|33815|unread|lane=0.1499|travel=16220|fast=false
+            4|34459|overtime|lane=0.4970|travel=15841|fast=false
+            5|41270|deadline|lane=0.6453|travel=14269|fast=false
+            5|41270|unread|lane=0.4371|travel=14864|fast=false
+            5|41877|unread|lane=0.4748|travel=14891|fast=false
+            5|42303|overtime|lane=0.3871|travel=14602|fast=false
+            6|49244|deadline|lane=0.2374|travel=13636|fast=false
+            6|49244|unread|lane=0.2054|travel=14138|fast=false
+            6|49244|overtime|lane=0.5650|travel=14092|fast=false
+            6|49796|deadline|lane=0.6275|travel=13992|fast=false
+            6|49796|overtime|lane=0.1980|travel=14893|fast=false
+            7|57246|alarm|lane=0.5523|travel=14246|fast=false
+            7|57246|unread|lane=0.2102|travel=13986|fast=false
+            7|57958|monday|lane=0.3196|travel=13963|fast=false
+            7|57958|overtime|lane=0.3222|travel=16486|fast=false
+            8|65228|deadline|lane=0.4918|travel=14335|fast=false
+            8|65228|alarm|lane=0.5699|travel=15625|fast=false
+            8|65963|deadline|lane=0.1779|travel=13781|fast=false
+            8|66350|deadline|lane=0.7936|travel=14637|fast=false
+            9|73330|deadline|lane=0.4582|travel=15204|fast=false
+            9|73330|deadline|lane=0.7961|travel=14924|fast=false
+            9|73752|overtime|lane=0.1662|travel=15687|fast=false
+            9|73752|overtime|lane=0.4731|travel=13904|fast=false
+            9|74389|deadline|lane=0.7180|travel=14574|fast=false
         """.trimIndent()
         assertEquals(expected, signature)
     }

@@ -49,10 +49,18 @@ Kenney 音频包许可原文（`kenney/ui-audio/License.txt`）：
   表情与主题小物均为本项目原创 Compose Canvas 矢量绘制；功能图标使用
   PICO Spatial SDK 6.3.4 自带 `PicoIcons` 矢量集与本项目自绘矢量（爱心、闪电、
   奖牌、锁等），未复制任何第三方图标或图片。
-- 商店物料 `store/` 下的图标/海报/详情图由仓库 `tools/make_icon.py`、
-  `tools/make_poster.py` 基于内置 OFL 字体
-  `tools/fonts/NotoSansSC-VF.ttf`（Noto Sans SC，SIL OFL 1.1）生成；
-  正式上架前将替换为真机截图与本作品品牌物料。
+- 商店物料 `store/` 下的 1024 透明团子源图、`icon-1024.jpg`、宽海报、方海报与
+  详情图均为本项目原创品牌位图：`tools/make_brand_art.py` 以 Pillow 移植
+  `ShareCardRenderer` 的团子绘制语法（身体/高光/腮红/眼睛/高光点/微笑与各
+  主题小物），使用内置 OFL 字体
+  `tools/fonts/NotoSansSC-VF.ttf`（Noto Sans SC，SIL OFL 1.1，许可文本见
+  `tools/fonts/NotoSansSC-OFL.txt`）离线排版；包内 R1001 三层图标、SDF 遮罩与
+  `mipmap-xxxhdpi/ic_spatial_launcher.png` 由 `tools/make_icon.py` 从该原创源图
+  生成（暖色调色板 `--accent '#C05F3C'` 等），不再使用 vibelab-starter 的蓝色
+  四瓣花模板图标。`tools/make_poster.py` 现为转发到 `make_brand_art.py` 的兼容
+  入口。`store/detail-1.jpg` 当前为原创结算卡插画；正式上架前将按
+  `store/README.md` 替换为 PICO Space Pro 真机截图（截图本身为本项目游戏画面，
+  不含第三方素材）。
 
 ## 合规口径
 
