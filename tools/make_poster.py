@@ -369,9 +369,11 @@ POSTER_CAPTION = "注视 → 蓄力 → 捏合退飞"
 
 SQUARE_TAG = "注视蓄力 · 捏合退退退 · 全程离线"
 
-# detail-1 keeps the exact caption of the former illustrated detail image.
-DETAIL_1_ZH = "结算卡 · 成就 · 分享图"
-DETAIL_1_EN = "Settlement, achievements and offline share card"
+# detail-1 frames only the real settlement card (rank/title, score and the
+# 3x2 stat grid plus the four actions); the achievements wall lives in
+# detail-5 and the share card is only the "save share image" action button.
+DETAIL_1_ZH = "结算卡 · 分数与六项战绩"
+DETAIL_1_EN = "Settlement card: score and six round stats"
 
 DETAIL_2_ZH = "核心玩法 · 注视蓄力，捏合退飞"
 DETAIL_2_EN = "Core loop: gaze charge ring, combos and screen-clearing ultimate"
@@ -425,9 +427,10 @@ def make_wide_poster(play_shot: Image.Image, font_path: Path | None) -> Image.Im
 
     left_x = 150
 
-    # Brand badge.
+    # Brand badge. Deep terracotta AccentStrong (#A84E2E): white 34 px label
+    # contrast is 5.53:1 (WCAG AA); the base Accent #C05F3C was only 4.25:1.
     badge_w = int(text_width(d, POSTER_BADGE, font_badge)) + 64
-    pill(d, (left_x, 132, left_x + badge_w, 206), fill=ACCENT + (255,), radius=37)
+    pill(d, (left_x, 132, left_x + badge_w, 206), fill=ACCENT_DEEP + (255,), radius=37)
     d.text((left_x + 32, 169), POSTER_BADGE, font=font_badge, fill=WHITE, anchor="lm")
 
     # Titles (title/copy left; the real play screen sits on the right).
