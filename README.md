@@ -16,7 +16,7 @@
 
 ## 截图与视觉物料
 
-`store/` 已提交全套原创品牌物料：1024 透明 Pillow 源图 `store/source/icon-source-1024.png`（白色玻璃质感 + 原创加班团子几何形象，无文字、无 emoji），经仓库 `tools/make_icon.py`（vibelab-starter 同款 R1001 图标管线，暖色调色板）生成图标与包内三层图标，经 `tools/make_brand_art.py`（`tools/make_poster.py` 为其兼容入口）用内置 OFL Noto Sans SC 离线排版生成海报。规格与再生成命令见 [store/README.md](store/README.md)。
+`store/` 已提交全套原创品牌物料：1024 透明 Pillow 源图 `store/source/icon-source-1024.png`（居中留白的原创加班团子面部形象，无文字、无 emoji；96 px 小尺寸下省略小公文包），经仓库 `tools/make_icon.py`（vibelab-starter 同款 R1001 图标管线，暖色调色板）在 R1001 内切圆背景上生成单一赤陶色玻璃卡片 + 居中团子的商店图标与包内三层图标，经 `tools/make_brand_art.py`（`tools/make_poster.py` 为其兼容入口）用内置 OFL Noto Sans SC 离线排版生成海报。规格与再生成命令见 [store/README.md](store/README.md)。
 
 ![眼神退退退 2560×1440 宽海报：赛事标识、中文标题、玩法要点与游戏舞台示意](store/poster-2560x1440.jpg)
 
@@ -117,7 +117,8 @@ ASSET_CREDITS.md         # CC0 音效与原创视觉素材台账
 
 ```sh
 uv run --with pillow python tools/make_brand_art.py   # 原创团子 1024 源图 + 宽/方/详情品牌图
-uv run --with pillow python tools/make_icon.py --accent '#C05F3C'  # R1001 三层图标 + 启动图标 + store/icon-1024.jpg
+uv run --with pillow python tools/make_icon.py --accent '#C05F3C' --bg-bottom '#E9E2F5' --flat-bottom '#E7E0F6'  # R1001 三层图标 + 启动图标 + store/icon-1024.jpg
+uv run --with pillow python tools/make_icon.py --check  # 校验 R1001 内切圆 alpha=255 与 JPG 规格
 ```
 
 `store/detail-1.jpg` 当前为原创品牌插画；正式提交前需在 PICO Space Pro 真机截取 1–7 张 2560×1440 真实画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置/成就墙）替换，并按 `docs/SPEC.md §15.3/§15.4` 完成真机走查与 30 分钟稳定性验收后回填清单。

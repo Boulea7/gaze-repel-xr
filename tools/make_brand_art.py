@@ -144,6 +144,66 @@ def glass_frame(canvas: Image.Image, box: tuple[int, int, int, int], radius: int
     canvas.alpha_composite(layer, (x0, y0))
 
 
+def vertical_gradient_stops_rgba(size: tuple[int, int],
+                                 stops: list[tuple[float, tuple[int, int, int, int]]]) -> Image.Image:
+    """Vertical RGBA gradient through ordered ``(position 0..1, RGBA)`` stops."""
+    w, h = size
+    column = Image.new("RGBA", (1, h))
+    px = column.load()
+    for y in range(h):
+        t = y / max(1, h - 1)
+        for i in range(len(stops) - 1):
+            p0, c0 = stops[i]
+            p1, c1 = stops[i + 1]
+            if p0 <= t <= p1:
+                u = 0.0 if p1 == p0 else (t - p0) / (p1 - p0)
+                u = max(0.0, min(1.0, u))
+                px[0, y] = tuple(int(round(c0[j] + (c1[j] - c0[j]) * u)) for j in range(4))
+                break
+    return column.resize((w, h), Image.Resampling.BILINEAR)
+
+
+def brand_glass_card(canvas: Image.Image, box: tuple[int, int, int, int], radius: int) -> None:
+    """Draw the Gaze Repel terracotta glass card used by the square poster tile.
+
+    Mirrors the single brand card that ``tools/make_icon.py`` builds as
+    ``icon_3d_layer_1.png`` (light terracotta top -> #C05F3C middle ->
+    #A84E2E bottom, soft warm shadow, white glass rims, no dark outline).
+    """
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    mask = rounded_mask((w, h), radius)
+
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle((x0, y0 + 26, x1, y1 + 26), radius=radius, fill=(66, 54, 38, 115))
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(28)))
+
+    card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fill = vertical_gradient_stops_rgba(
+        (w, h),
+        [
+            (0.0, (206, 127, 70, 255)),
+            (0.5, ACCENT + (255,)),
+            (1.0, ACCENT_DEEP + (255,)),
+        ],
+    )
+    card.paste(fill, (0, 0), mask)
+
+    sheen = vertical_gradient_stops_rgba((w, h), [(0.0, (255, 255, 255, 104)),
+                                                 (1.0, (255, 255, 255, 0))])
+    sheen_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sheen_layer.paste(sheen, (0, 0), mask)
+    card = Image.alpha_composite(card, sheen_layer)
+
+    cd = ImageDraw.Draw(card)
+    cd.rounded_rectangle((0, 0, w - 1, h - 1), radius=radius,
+                         outline=(255, 255, 255, 215), width=4)
+    cd.rounded_rectangle((8, 8, w - 9, h - 9), radius=max(2, radius - 7),
+                         outline=(255, 226, 212, 120), width=2)
+    canvas.alpha_composite(card, (x0, y0))
+
+
 def save_jpg(image: Image.Image, path: Path, max_bytes: int = MAX_JPG, quality: int = 90) -> int:
     rgb = image.convert("RGB")
     q = quality
@@ -162,8 +222,13 @@ def save_jpg(image: Image.Image, path: Path, max_bytes: int = MAX_JPG, quality: 
 # Original blob character (Pillow port of ShareCardRenderer.drawAndroidBlob)
 # ---------------------------------------------------------------------------
 
-def _draw_blob_features(d: ImageDraw.ImageDraw, C: float, R: float, btype: str, phase: float) -> None:
-    """Draw blob features in supersampled coordinates centered at (C, C), radius R."""
+def _draw_blob_features(d: ImageDraw.ImageDraw, C: float, R: float, btype: str, phase: float,
+                        include_prop: bool = True) -> None:
+    """Draw blob features in supersampled coordinates centered at (C, C), radius R.
+
+    ``include_prop=False`` omits the character's signature prop (the OVERTIME
+    briefcase) so the icon source can ship a cleaner face at small sizes.
+    """
     pal = BLOB[btype]
     fill, ink = pal["fill"], pal["ink"]
     k = R / 250.0  # geometry was tuned at r=250 in the icon source
@@ -212,10 +277,11 @@ def _draw_blob_features(d: ImageDraw.ImageDraw, C: float, R: float, btype: str, 
         # as a second smile next to the mouth).
         d.line([(X(-0.42), Y(0.02)), (X(-0.18), Y(0.02))], fill=ink_stroke, width=w(0.07))
         d.line([(X(0.18), Y(0.02)), (X(0.42), Y(0.02))], fill=ink_stroke, width=w(0.07))
-        case = (X(0.16), Y(0.46), X(0.70), Y(0.74))
-        d.rounded_rectangle(case, radius=w(0.10), fill=ink + (255,))
-        d.arc((X(0.30), Y(0.36), X(0.56), Y(0.52)), start=180, end=360,
-              fill=ink_stroke, width=w(0.07))
+        if include_prop:
+            case = (X(0.16), Y(0.46), X(0.70), Y(0.74))
+            d.rounded_rectangle(case, radius=w(0.10), fill=ink + (255,))
+            d.arc((X(0.30), Y(0.36), X(0.56), Y(0.52)), start=180, end=360,
+                  fill=ink_stroke, width=w(0.07))
 
     elif btype == "unread":
         # Chat bubble with three dots, upper-right.
@@ -381,7 +447,10 @@ def render_stage_scene(w: int, h: int) -> Image.Image:
     d = ImageDraw.Draw(img)
     u = h / 870.0  # design scale
 
-    # Vanishing glow + perspective lanes + near line.
+    # Soft vanishing glow behind the depth-staged blobs. The earlier build had
+    # three converging grey perspective lines plus a horizontal near line; at
+    # store-poster size they read as debug construction guides, so they are
+    # removed and depth is carried by the glow, blob placement and shadows.
     vx, vy = w * 0.5, h * 0.22
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
@@ -390,9 +459,6 @@ def render_stage_scene(w: int, h: int) -> Image.Image:
     glow = glow.filter(ImageFilter.GaussianBlur(60))
     img.alpha_composite(glow)
     d = ImageDraw.Draw(img)
-    for fx in (0.12, 0.5, 0.88):
-        d.line([(vx, vy), (w * fx, h * 0.99)], fill=(178, 168, 182, 255), width=max(2, int(2 * u)))
-    d.line([(w * 0.05, h * 0.72), (w * 0.95, h * 0.72)], fill=(196, 188, 178, 255), width=max(2, int(3 * u)))
 
     # Blobs at pseudo-depth positions.
     scene_blobs = [
@@ -593,7 +659,23 @@ def render_settlement_scene(w: int, h: int) -> Image.Image:
 # Poster compositions
 # ---------------------------------------------------------------------------
 
-def make_icon_source() -> Image.Image:
+# Icon front-mark target width in the 1024 source canvas. make_icon.py builds
+# the single glass card at CARD_BOX = (220, 240, 804, 784), i.e. 584x544
+# centred on (512, 512). A 400 px mark bbox is ~68.5% of the card width and
+# keeps ~15.8% horizontal / ~14.6% vertical padding on every side (the blob
+# silhouette is nearly square, so the card is taller than the cloud template's
+# landscape card). The source is used verbatim as icon_3d_layer_2.png.
+ICON_MARK_WIDTH = 400
+
+
+def make_icon_source(include_briefcase: bool = True) -> Image.Image:
+    """Render the OVERTIME worry blob as the 1024x1024 transparent icon source.
+
+    The supersampled character is drawn with the same grammar as the posters,
+    then cropped to its alpha bounding box, scaled to ``ICON_MARK_WIDTH`` and
+    centred on the canvas so the mark has measured, even margins inside the
+    glass card that ``make_icon.py`` draws as layer_1.
+    """
     S = 1024 * 2
     C = S / 2
     R = 250 * 2
@@ -606,13 +688,25 @@ def make_icon_source() -> Image.Image:
     feat = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     fd = ImageDraw.Draw(feat)
     # Feature geometry is tuned around center C with radius R; shift Y by cy-C.
-    _draw_blob_features(fd, C, R, "overtime", 0.0)
+    _draw_blob_features(fd, C, R, "overtime", 0.0, include_prop=include_briefcase)
     # The feature helper centers at (C,C); shift the feature layer down by 60px
     # (supersampled) to match the body center offset.
     shifted = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     shifted.alpha_composite(feat, (0, int(cy - C)))
-    blob = Image.alpha_composite(canvas, shifted)
-    return blob.resize((1024, 1024), Image.Resampling.LANCZOS)
+    blob = Image.alpha_composite(canvas, shifted).resize((1024, 1024), Image.Resampling.LANCZOS)
+
+    # Crop to the real mark bounding box, scale to the target width and centre
+    # that box on the 1024 canvas (card centre is (512, 512)).
+    bbox = blob.getchannel("A").getbbox()
+    mark = blob.crop(bbox)
+    target_w = ICON_MARK_WIDTH
+    target_h = max(1, round(mark.height * target_w / mark.width))
+    mark = mark.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    source = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    source.alpha_composite(
+        mark, ((1024 - target_w) // 2, (1024 - target_h) // 2)
+    )
+    return source
 
 
 def make_wide_poster() -> Image.Image:
@@ -699,12 +793,22 @@ def make_square_poster(icon: Image.Image) -> Image.Image:
          (0.80, 0.18, 0.16, ACCENT, 45)], blur=90))
     d = ImageDraw.Draw(canvas)
 
-    # Glass tile with the blob mark.
+    # Brand terracotta glass tile carrying the same fitted blob mark as the
+    # app icon (the source is already centred with margins; crop to its alpha
+    # bbox and re-fit to ~68.5% of the tile width, matching make_icon.py).
     tile = (282, 150, 742, 610)
-    glass_frame(canvas, tile, radius=104, fill=(255, 255, 255, 235),
-                border=(255, 255, 255, 230), border_width=4)
-    icon_tile = icon.resize((420, 420), Image.Resampling.LANCZOS)
-    canvas.alpha_composite(icon_tile, (302, 170))
+    brand_glass_card(canvas, tile, radius=104)
+    tx0, ty0, tx1, ty1 = tile
+    tw, th = tx1 - tx0, ty1 - ty0
+    mark_bbox = icon.getchannel("A").getbbox()
+    mark = icon.crop(mark_bbox)
+    mark_w = round(tw * ICON_MARK_WIDTH / 584)  # same mark/card ratio as the icon card
+    mark_h = max(1, round(mark.height * mark_w / mark.width))
+    mark = mark.resize((mark_w, mark_h), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(
+        mark,
+        (int((tx0 + tx1) / 2 - mark_w / 2), int((ty0 + ty1) / 2 - mark_h / 2)),
+    )
 
     title_f = font(118, 700)
     tw = text_width(d, "眼神退退退", title_f)
@@ -747,10 +851,14 @@ def main() -> int:
     source_dir = STORE / "source"
     source_dir.mkdir(parents=True, exist_ok=True)
 
-    icon_source = make_icon_source()
+    # The committed icon source is the face-only mark: at 96 px the OVERTIME
+    # briefcase collapses into an unreadable dark lump, so the icon drops it.
+    # The prop still appears on the larger stage/settlement blobs below.
+    icon_source = make_icon_source(include_briefcase=False)
     source_path = source_dir / "icon-source-1024.png"
     icon_source.save(source_path, format="PNG", optimize=True)
-    print(f"[ok] {source_path.relative_to(ROOT)} 1024x1024 transparent")
+    print(f"[ok] {source_path.relative_to(ROOT)} 1024x1024 transparent "
+          f"(mark bbox width {ICON_MARK_WIDTH}px, briefcase omitted)")
 
     outputs = [
         (make_wide_poster(), STORE / "poster-2560x1440.jpg", (WIDE_W, WIDE_H)),
@@ -769,7 +877,7 @@ def main() -> int:
         print("ERROR: brand art verification failed", file=sys.stderr)
         return 1
     print("Brand art complete. Next: uv run --with pillow python tools/make_icon.py "
-          "--accent '#C05F3C' --bg-bottom '#E9E2F5' --plate-bottom '#F1ECF8' --flat-bottom '#E7E0F6'")
+          "--accent '#C05F3C' --bg-bottom '#E9E2F5' --flat-bottom '#E7E0F6'")
     return 0
 
 

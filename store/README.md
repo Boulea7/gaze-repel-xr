@@ -18,11 +18,11 @@ settlement card, not a device screenshot.
 
 | File | Spec | Current content | Required by |
 | --- | --- | --- | --- |
-| `icon-1024.jpg` | 1024×1024 JPG, ≤ 4 MiB, sRGB, no EXIF | Original OVERTIME blob R1001 composite, warm palette | Vibe Lab app icon (optional in the form) |
+| `icon-1024.jpg` | 1024×1024 JPG, ≤ 4 MiB, sRGB, no EXIF | OVERTIME worry blob centred on one terracotta glass card over the warm R1001 circle | Vibe Lab app icon (optional in the form) |
 | `poster-2560x1440.jpg` | 2560×1440 (16:9) JPG, ≤ 5 MiB | Brand wide poster with stage illustration | Wide poster, **required** |
 | `detail-1.jpg` | 2560×1440 JPG/PNG, ≤ 5 MiB each, 1–7 images | Brand settlement-card illustration (replace with real capture) | Detail images, **required** |
-| `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Square icon-tile poster | Space Program contest square poster |
-| `source/icon-source-1024.png` | 1024×1024 transparent PNG | Original OVERTIME blob source mark | Input to `make_icon.py` |
+| `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Square icon-tile poster with the same terracotta card + blob | Space Program contest square poster |
+| `source/icon-source-1024.png` | 1024×1024 transparent PNG | Face-only OVERTIME blob source, 400×384 mark bbox centred | Input to `make_icon.py` |
 
 The in-package launcher assets are not in this folder: `../app/src/main/res/`
 contains the `PXRC-Package-R1001` three-layer PNG icon
@@ -32,8 +32,10 @@ contains the `PXRC-Package-R1001` three-layer PNG icon
 `icon_3d_list` / `icon_sdf_list` arrays in `values/drawables_3d.xml`. The suffix
 convention matches the official PICO icon tool: **`layer_0` is the opaque
 inscribed-circle background** (the R1001 alpha == 255 redline layer, verified by
-`make_icon.py`), `layer_1` is the middle glass plate/ring, and `layer_2` is the
-front source mark; the XML arrays list the stack as `[layer_2, layer_1, layer_0]`.
+`make_icon.py`), `layer_1` is the single brand-terracotta glass card (the old
+orbit ring + white plate double frame was removed because the oversized blob
+overflowed the plate), and `layer_2` is the front source mark; the XML arrays
+list the stack as `[layer_2, layer_1, layer_0]`.
 
 ## Regenerate all brand artwork
 
@@ -49,7 +51,6 @@ uv run --with pillow python tools/make_brand_art.py
 uv run --with pillow python tools/make_icon.py \
   --accent '#C05F3C' \
   --bg-bottom '#E9E2F5' \
-  --plate-bottom '#F1ECF8' \
   --flat-bottom '#E7E0F6'
 ```
 
@@ -63,13 +64,26 @@ its output was the review-blocker placeholder material).
 `make_icon.py` produces the upload JPG, the flat launcher PNG, the three R1001
 color layers, the three signed-distance masks and `drawables_3d.xml`, then
 verifies the PXRC redline (1024×1024 and every pixel inside the inscribed
-circle of `icon_3d_layer_0.png` has alpha == 255) and the JPG byte limit. The
-default palette (blue `#2E5BFF`) reproduces the generic template framing; always
-pass the warm Gaze Repel overrides above for this project.
+circle of `icon_3d_layer_0.png` has alpha == 255) and the JPG byte limit. Run
+`uv run --with pillow python tools/make_icon.py --check` to re-verify the
+committed assets without regenerating them. The default palette (blue
+`#2E5BFF`) reproduces the generic template framing; always pass the warm Gaze
+Repel overrides above for this project.
 
-The source mark is used verbatim as the front layer (`icon_3d_layer_2.png`);
-keep the mark centered inside roughly the 460 px safe area with transparent
-margins, as `make_brand_art.py` does.
+The source mark is used verbatim as the front layer (`icon_3d_layer_2.png`).
+`make_brand_art.make_icon_source()` renders the OVERTIME worry blob without
+its briefcase prop (the case collapses into an unreadable dark lump at 96 px;
+it stays on the larger stage/settlement blobs in the posters), crops the
+silhouette to its alpha bounding box and centres a **400×384 px** mark on the
+1024 canvas. `make_icon.py` draws the single brand-terracotta glass card at
+`CARD_BOX = (220, 240, 804, 784)` (**584×544**, radius 116, gradient
+`#CE7F46 → #C05F3C → #A84E2E` with a soft warm shadow and pale glass rims).
+The mark bbox is **~68.5% of the card width** with **92 px horizontal padding
+(~15.8%)** and **80 px vertical padding (~14.7%)** on every side, so nothing
+touches or clips at the card border and the face stays readable at 96 px.
+The earlier orbit ring + white rounded plate double frame was removed; the
+R1001 opaque circle background (`layer_0`, warm white → `#E9E2F5` with the
+terracotta ambient glow) is unchanged.
 
 ## Real-device screenshots (owner follow-up)
 

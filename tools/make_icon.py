@@ -14,7 +14,7 @@ PICO Vibe Lab / PICO Spatial Compose project needs:
                                                  spatial-compose-kotlin template and
                                                  tools/spatial-lint SP-PXRC-R1001):
                                                    layer_0 = opaque inscribed-circle background
-                                                   layer_1 = middle glass plate / ring
+                                                   layer_1 = single brand-accent glass card
                                                    layer_2 = front mark (your source PNG)
                                                  values/drawables_3d.xml lists the stack as
                                                  icon_3d_list = [layer_2, layer_1, layer_0].
@@ -27,10 +27,12 @@ transparent corners, satisfying the PXRC-Package-R1001 hard redline that every p
 inside the 1024x1024 inscribed circle has alpha == 255 (the same geometry checked by
 tools/spatial-lint SP-PXRC-R1001 and the starter checker).
 
-The source PNG is used verbatim as the front layer (icon_3d_layer_0.png). For the
-cleanest result use a 1024x1024 transparent PNG with your mark centered inside roughly
-a 460 px safe area. If you only have a full-bleed square artwork, pass it as --source
-and it becomes the front layer on top of the generated liquid-glass framing.
+The source PNG is used verbatim as the front layer (icon_3d_layer_2.png). For the
+cleanest result use a 1024x1024 transparent PNG with the mark centred at roughly
+a 400 px bounding-box width (the generated glass card is 584x544 at
+(220,240)-(804,784), so the mark keeps ~15% padding on every side and never
+touches the card edge). If you only have a full-bleed square artwork, pass it
+as --source and it becomes the front layer on top of the generated glass card.
 
 Requirements: Pillow. Install into a virtualenv (recommended on Homebrew/uv
 Python, which is PEP 668 externally managed):
@@ -143,6 +145,49 @@ def rounded_rect_mask(box: tuple[float, float, float, float], radius: int) -> Im
     return mask
 
 
+def vertical_gradient_stops(
+    width: int, height: int, stops: list[tuple[float, tuple[int, int, int, int]]]
+) -> Image.Image:
+    """Vertical RGBA gradient through ordered ``(position 0..1, RGBA)`` stops."""
+    column = Image.new("RGBA", (1, height))
+    px = column.load()
+    for y in range(height):
+        t = y / max(1, height - 1)
+        for i in range(len(stops) - 1):
+            p0, c0 = stops[i]
+            p1, c1 = stops[i + 1]
+            if p0 <= t <= p1:
+                u = 0.0 if p1 == p0 else (t - p0) / (p1 - p0)
+                u = max(0.0, min(1.0, u))
+                px[0, y] = (
+                    lerp(c0[0], c1[0], u),
+                    lerp(c0[1], c1[1], u),
+                    lerp(c0[2], c1[2], u),
+                    lerp(c0[3], c1[3], u),
+                )
+                break
+    return column.resize((width, height), Image.Resampling.BILINEAR)
+
+
+def radial_light_at(
+    center: tuple[float, float],
+    radius: float,
+    color: tuple[int, int, int],
+    max_alpha: int,
+) -> Image.Image:
+    """Soft radial light blob centred at ``center`` with the given radius."""
+    diameter = max(2, int(round(radius * 2)))
+    grad = ImageOps.invert(
+        Image.radial_gradient("L").resize((diameter, diameter), Image.Resampling.BILINEAR)
+    )
+    alpha = grad.point(lambda v: int(v * max_alpha / 255))
+    blob = Image.new("RGBA", (diameter, diameter), color + (0,))
+    blob.putalpha(alpha)
+    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    layer.alpha_composite(blob, (int(round(center[0] - radius)), int(round(center[1] - radius))))
+    return layer
+
+
 # --------------------------------------------------------------------------- #
 # Default Hello Space source mark (a smooth four-point sparkle)
 # --------------------------------------------------------------------------- #
@@ -241,79 +286,85 @@ def build_background_layer(
     return layer
 
 
-def build_plate_layer(
-    accent: tuple[int, int, int],
-    plate_top: tuple[int, int, int] = (255, 255, 255),
-    plate_bottom: tuple[int, int, int] = (228, 238, 255),
-) -> Image.Image:
-    """icon_3d_layer_1: glass orbit ring + rounded window plate."""
+# Single glass card geometry (centred on the 1024 canvas centre (512, 512)).
+# Paired with make_brand_art.ICON_MARK_WIDTH = 400: the blob mark bbox is
+# 400x384 (~68.5% of the 584 px card width) with 92 px / 80 px padding
+# (~15.8% horizontal, ~14.7% vertical) on every side.
+CARD_BOX = (220, 240, 804, 784)  # 584 x 544
+CARD_RADIUS = 116
+CARD_DEEP = (168, 78, 46)  # Gaze Repel ACCENT_DEEP #A84E2E
+
+
+def build_card_layer(accent: tuple[int, int, int]) -> Image.Image:
+    """icon_3d_layer_1: the single brand-accent glass card (the only frame).
+
+    The earlier design stacked an orbit ring *and* a rounded white plate on top
+    of the opaque circle background (three nested frames); the oversized blob
+    overflowed the short plate and the card read as a leftover. The ring is
+    gone and this one terracotta glass card is the sole container for the
+    purple worry-blob mark. No dark outlines: only soft shadow, light gradient
+    and low-alpha glass rims.
+    """
     layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 
-    ring_box = (168, 168, 856, 856)
+    x0, y0, x1, y1 = CARD_BOX
+    card_mask = rounded_rect_mask(CARD_BOX, CARD_RADIUS)
 
-    # Soft outer ring glow (blur an alpha mask so RGB never mixes with black).
-    ring_glow_mask = Image.new("L", (SIZE, SIZE), 0)
-    ImageDraw.Draw(ring_glow_mask).ellipse(ring_box, outline=255, width=30)
-    ring_glow_mask = ring_glow_mask.filter(ImageFilter.GaussianBlur(12)).point(
-        lambda v: int(v * 0.42)
-    )
-    ring_glow = Image.new("RGBA", (SIZE, SIZE), accent + (0,))
-    ring_glow.putalpha(ring_glow_mask)
-    layer = Image.alpha_composite(layer, ring_glow)
-
-    # Crisp glass ring.
-    ring = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    rd = ImageDraw.Draw(ring)
-    rd.ellipse(ring_box, outline=(255, 255, 255, 215), width=12)
-    rd.ellipse(
-        (ring_box[0] + 10, ring_box[1] + 10, ring_box[2] - 10, ring_box[3] - 10),
-        outline=accent + (90,),
-        width=3,
-    )
-    layer = Image.alpha_composite(layer, ring)
-
-    plate_box = (232, 322, 792, 702)
-    plate_radius = 88
-    plate_mask = rounded_rect_mask(plate_box, plate_radius)
-
-    # Drop shadow.
+    # Soft warm drop shadow (blurred alpha mask; never a solid outline).
     shadow_mask = Image.new("L", (SIZE, SIZE), 0)
     ImageDraw.Draw(shadow_mask).rounded_rectangle(
-        (plate_box[0], plate_box[1] + 22, plate_box[2], plate_box[3] + 22),
-        radius=plate_radius,
-        fill=110,
+        (x0, y0 + 26, x1, y1 + 26),
+        radius=CARD_RADIUS,
+        fill=115,
     )
-    shadow = Image.new("RGBA", (SIZE, SIZE), (31, 36, 48, 0))
-    shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(26)))
+    shadow = Image.new("RGBA", (SIZE, SIZE), (66, 54, 38, 0))
+    shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(28)))
     layer = Image.alpha_composite(layer, shadow)
 
-    # Glass plate fill (near-opaque white -> pale tint).
-    plate_grad = vertical_gradient_rgba(
-        SIZE, (plate_top[0], plate_top[1], plate_top[2], 240),
-        (plate_bottom[0], plate_bottom[1], plate_bottom[2], 226),
+    # Brand-accent glass fill mapped across the card's vertical span: light
+    # terracotta top -> exact accent at the card middle -> deep brand bottom.
+    # The gradient is full-canvas with stops at the card box fractions so it
+    # pastes with the full-size card mask.
+    card = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    t_top = y0 / (SIZE - 1)
+    t_mid = (y0 + y1) / 2.0 / (SIZE - 1)
+    t_bot = y1 / (SIZE - 1)
+    card_fill = vertical_gradient_stops(
+        SIZE,
+        SIZE,
+        [
+            (t_top, (lerp(accent[0], 255, 0.22), lerp(accent[1], 255, 0.20),
+                     min(255, accent[2] + 10), 255)),
+            (t_mid, (accent[0], accent[1], accent[2], 255)),
+            (t_bot, (CARD_DEEP[0], CARD_DEEP[1], CARD_DEEP[2], 255)),
+        ],
     )
-    plate = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    plate.paste(plate_grad, (0, 0), plate_mask)
+    card.paste(card_fill, (0, 0), card_mask)
 
-    # Top sheen clipped to the plate.
+    # Soft upper-left light, clipped to the card.
+    top_light = radial_light_at((x0 + 150, y0 + 20), 430, (255, 255, 255), 30)
+    top_light.putalpha(ImageChops.multiply(top_light.getchannel("A"), card_mask))
+    card = Image.alpha_composite(card, top_light)
+
+    # Top sheen clipped to the card.
     sheen = vertical_gradient_rgba(
-        SIZE, (255, 255, 255, 120), (255, 255, 255, 0)
+        SIZE, (255, 255, 255, 104), (255, 255, 255, 0)
     )
     sheen_layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    sheen_layer.paste(sheen, (0, 0), plate_mask)
-    plate = Image.alpha_composite(plate, sheen_layer)
+    sheen_layer.paste(sheen, (0, 0), card_mask)
+    card = Image.alpha_composite(card, sheen_layer)
 
-    # Concentric borders.
-    pd = ImageDraw.Draw(plate)
-    pd.rounded_rectangle(plate_box, radius=plate_radius, outline=(255, 255, 255, 240), width=5)
-    pd.rounded_rectangle(
-        (plate_box[0] + 7, plate_box[1] + 7, plate_box[2] - 7, plate_box[3] - 7),
-        radius=plate_radius - 6,
-        outline=accent + (80,),
+    # Light glass rims only (white / pale warm low-alpha strokes; no dark line).
+    cd = ImageDraw.Draw(card)
+    cd.rounded_rectangle(CARD_BOX, radius=CARD_RADIUS, outline=(255, 255, 255, 215), width=4)
+    cd.rounded_rectangle(
+        (x0 + 8, y0 + 8, x1 - 8, y1 - 8),
+        radius=CARD_RADIUS - 7,
+        outline=(255, 226, 212, 120),
         width=2,
     )
 
-    layer = Image.alpha_composite(layer, plate)
+    layer = Image.alpha_composite(layer, card)
     return layer
 
 
@@ -484,8 +535,6 @@ def run_pipeline(
     accent: tuple[int, int, int],
     bg_top: tuple[int, int, int] = (255, 255, 255),
     bg_bottom: tuple[int, int, int] = (224, 235, 255),
-    plate_top: tuple[int, int, int] = (255, 255, 255),
-    plate_bottom: tuple[int, int, int] = (228, 238, 255),
     flat_bottom: tuple[int, int, int] = (214, 228, 255),
 ) -> int:
     store = root / "store"
@@ -498,13 +547,13 @@ def run_pipeline(
     print(f"[..] source: {source_path}")
     source_layer = load_source_layer(source_path)
     background = build_background_layer(accent, bg_top, bg_bottom)
-    plate = build_plate_layer(accent, plate_top, plate_bottom)
+    card = build_card_layer(accent)
 
     # Canonical suffix convention: _0 = opaque background (R1001 redline layer),
-    # _1 = middle glass plate/ring, _2 = front source mark.
+    # _1 = middle brand glass card, _2 = front source mark.
     layers = {
         "icon_3d_layer_0": background,
-        "icon_3d_layer_1": plate,
+        "icon_3d_layer_1": card,
         "icon_3d_layer_2": source_layer,
     }
     for name, layer in layers.items():
@@ -513,7 +562,7 @@ def run_pipeline(
         print(f"[ok]   {out.relative_to(root)} ({out.stat().st_size // 1024} KiB)")
 
     print("[..] computing SDF/depth masks (chamfer EDT, this can take a few seconds)...")
-    for suffix, layer in enumerate((background, plate, source_layer)):
+    for suffix, layer in enumerate((background, card, source_layer)):
         sdf = sdf_mask(layer)
         out = drawable / f"icon_3d_sdf_{suffix}.png"
         sdf.save(out, format="PNG", optimize=True)
@@ -531,7 +580,7 @@ def run_pipeline(
     )
     composite = flat_bg
     composite = Image.alpha_composite(composite, background)
-    composite = Image.alpha_composite(composite, plate)
+    composite = Image.alpha_composite(composite, card)
     composite = Image.alpha_composite(composite, source_layer)
 
     launcher = mipmap / "ic_spatial_launcher.png"
@@ -582,11 +631,9 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Write the built-in Hello Space default mark to PATH (or the default source path) and exit.",
     )
-    parser.add_argument("--accent", type=hex_rgb, default=hex_rgb("#2E5BFF"), help="Brand accent #RRGGBB")
+    parser.add_argument("--accent", type=hex_rgb, default=hex_rgb("#2E5BFF"), help="Brand accent #RRGGBB (the glass card gradient is derived from it)")
     parser.add_argument("--bg-top", type=hex_rgb, default=hex_rgb("#FFFFFF"), help="R1001 disk gradient top")
     parser.add_argument("--bg-bottom", type=hex_rgb, default=hex_rgb("#E0EBFF"), help="R1001 disk gradient bottom")
-    parser.add_argument("--plate-top", type=hex_rgb, default=hex_rgb("#FFFFFF"), help="Glass plate gradient top")
-    parser.add_argument("--plate-bottom", type=hex_rgb, default=hex_rgb("#E4EEFF"), help="Glass plate gradient bottom")
     parser.add_argument("--flat-bottom", type=hex_rgb, default=hex_rgb("#D6E4FF"), help="Flat launcher/JPG gradient bottom")
     parser.add_argument("--check", action="store_true", help="Only verify existing generated assets.")
     args = parser.parse_args(argv)
@@ -611,7 +658,6 @@ def main(argv: list[str] | None = None) -> int:
     return run_pipeline(
         root, source, args.accent,
         bg_top=args.bg_top, bg_bottom=args.bg_bottom,
-        plate_top=args.plate_top, plate_bottom=args.plate_bottom,
         flat_bottom=args.flat_bottom,
     )
 
