@@ -60,7 +60,7 @@ object Achievements {
         id = "first_ultimate",
         zh = "大招初体验",
         en = "Big Move",
-        zhDesc = "首次释放「退！退！退！」清屏大招",
+        zhDesc = "首次释放退退退清屏大招",
         enDesc = "Release the screen-clearing ultimate once",
     )
     val ULTIMATE_3 = AchievementDef(
@@ -74,7 +74,7 @@ object Achievements {
         id = "all_difficulties",
         zh = "三档通关",
         en = "All Tiers",
-        zhDesc = "在轻松 / 标准 / 挑战各完成一局（时间到）",
+        zhDesc = "三档难度各完成一局",
         enDesc = "Finish a TIME_UP round on Easy, Normal and Hard",
     )
     val FIRST_SHARE = AchievementDef(

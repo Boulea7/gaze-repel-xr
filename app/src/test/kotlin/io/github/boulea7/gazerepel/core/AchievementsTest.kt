@@ -55,6 +55,27 @@ class AchievementsTest {
     }
 
     @Test
+    fun wallChineseDescriptionsAreShortAndAvoidOrphanPunctuation() {
+        // glass P09: the Hall card text column (~207dp at 15sp in the 960dp
+        // window) must fit these descriptions on one line so the wall never
+        // shows an orphan character or a lone closing bracket on a second line
+        // (visible in store/detail-5). The shortened copy drops the embedded
+        // quotes/parentheses entirely.
+        val firstUltimate = Achievements.FIRST_ULTIMATE.zhDesc
+        assertTrue("FIRST_ULTIMATE zhDesc too long: ${firstUltimate.length}", firstUltimate.length <= 14)
+        assertFalse("FIRST_ULTIMATE zhDesc must not contain book-title marks: $firstUltimate", firstUltimate.contains("《") || firstUltimate.contains("》"))
+        assertFalse("FIRST_ULTIMATE zhDesc must not contain corner quotes: $firstUltimate", firstUltimate.contains("「") || firstUltimate.contains("」"))
+        assertFalse("FIRST_ULTIMATE zhDesc must not contain parentheses: $firstUltimate", firstUltimate.contains("（") || firstUltimate.contains("）"))
+
+        val allDifficulties = Achievements.ALL_DIFFICULTIES.zhDesc
+        assertTrue("ALL_DIFFICULTIES zhDesc too long: ${allDifficulties.length}", allDifficulties.length <= 12)
+        assertFalse("ALL_DIFFICULTIES zhDesc must not contain a full-width opening parenthesis: $allDifficulties", allDifficulties.contains("（"))
+        assertFalse("ALL_DIFFICULTIES zhDesc must not contain a full-width closing parenthesis: $allDifficulties", allDifficulties.contains("）"))
+        // The tier wording stays aligned with the renamed HARD difficulty「硬核」.
+        assertTrue(allDifficulties, allDifficulties.contains("三档难度"))
+    }
+
+    @Test
     fun firstRepelUnlocksFromOneCumulativeRepel() {
         val p = profile(totals = Totals(rounds = 1, repelled = 1))
         val satisfied = Achievements.satisfied(p, Achievements.Event.RoundFinished(result(repelled = 1)))
