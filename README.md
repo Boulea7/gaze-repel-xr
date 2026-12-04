@@ -22,7 +22,7 @@
 
 ## 截图与视觉物料
 
-`store/` 已提交全套商店物料：`store/icon-1024.jpg` 与包内 R1001 三层图标由 `tools/make_icon.py` 从 1024 透明团子源图 `store/source/icon-source-1024.png`（`tools/make_brand_art.py` 生成，居中留白的原创加班团子面部，96 px 下省略公文包）生成——单一赤陶色（`#C05F3C`）玻璃卡片 + 居中团子，暖色调 R1001 内切圆背景。`store/poster-2560x1440.jpg` 宽海报、`store/detail-1.jpg` … `store/detail-5.jpg` 详情图与 `store/square-poster-1024.jpg` 方海报则由 `tools/make_poster.py` 用内置 OFL Noto Sans SC 离线排版，把 `store/screens/real-*.png` 中 Roborazzi/Robolectric 在 JVM 上渲染的**最新真实 Compose 界面**合成进白色液态玻璃相框：宽海报保持左标题/文案、右真实玩法界面的版式并沿用原有中文文案；五张详情图依次为结算卡、核心玩法、开始界面、Hall 排行榜与 Hall 成就墙。规格与再生成命令见 [store/README.md](store/README.md)。
+`store/` 已提交全套商店物料：`store/icon-1024.jpg` 与包内 R1001 三层图标由 `tools/make_icon.py` 从 1024 透明团子源图 `store/source/icon-source-1024.png`（`tools/make_brand_art.py` 生成，居中留白的原创加班团子面部，96 px 下省略公文包）生成——单一赤陶色（`#C05F3C`）玻璃卡片 + 居中团子，暖色调 R1001 内切圆背景。`store/poster-2560x1440.jpg` 宽海报、`store/detail-1.jpg` … `store/detail-7.jpg` 详情图与 `store/square-poster-1024.jpg` 方海报则由 `tools/make_poster.py` 用内置 OFL Noto Sans SC 离线排版，把 `store/screens/real-*.png` 中 Roborazzi/Robolectric 在 JVM 上渲染的**最新真实 Compose 界面**合成进白色液态玻璃相框：宽海报保持左标题/文案、右真实玩法界面的版式并沿用原有中文文案；七张详情图依次为结算卡、核心玩法、开始界面、Hall 排行榜、Hall 成就墙、GR 挑战码闭环与每日挑战闭环。规格与再生成命令见 [store/README.md](store/README.md)。
 
 ![眼神退退退 2560×1440 宽海报：赛事标识、中文标题、玩法要点与真实游戏界面](store/poster-2560x1440.jpg)
 
@@ -32,7 +32,7 @@
 
 ![眼神退退退 1024×1024 应用图标](store/icon-1024.jpg)
 
-海报与详情图中的界面全部来自 `store/screens/real-*.png`：生产 composable 在 Robolectric + NATIVE Skia 下的真实 JVM 渲染（主窗口 2240×1360、Hall 窗口 1920×1440，xhdpi），由 `:app:recordStoreScreens` 一键复现；它们是真实 UI 而非插画，但还不是 PICO Space Pro 真机截图。当前 `detail-1.jpg` … `detail-5.jpg` 覆盖结算卡、核心玩法、开始界面、排行榜与成就墙。正式提交前仍建议由设备所有者在头显空闲时采集原生 2560×1440 画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），按 [store/README.md](store/README.md) 的清单替换或增补到 1–7 张。本仓库的物料准备不对正在使用的头显执行任何 adb 写操作，真机走查清单见 [docs/SPEC.md](docs/SPEC.md) §15。
+海报与详情图中的界面全部来自 `store/screens/real-*.png`：生产 composable 在 Robolectric + NATIVE Skia 下的真实 JVM 渲染（主窗口 2240×1360、Hall 窗口 1920×1440，xhdpi），由 `:app:recordStoreScreens` 一键复现；它们是真实 UI 而非插画，但还不是 PICO Space Pro 真机截图。当前 `detail-1.jpg` … `detail-7.jpg` 覆盖结算卡、核心玩法、开始界面、排行榜、成就墙、挑战码闭环与每日挑战闭环。正式提交前仍建议由设备所有者在头显空闲时采集原生 2560×1440 画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），按 [store/README.md](store/README.md) 的清单替换或增补到 1–7 张。本仓库的物料准备不对正在使用的头显执行任何 adb 写操作，真机走查清单见 [docs/SPEC.md](docs/SPEC.md) §15。
 
 ## 环境要求
 
@@ -66,7 +66,7 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 python3 -I tools/test_vibelab_check.py
 ```
 
-JVM 单测当前 **138 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`）。
+JVM 单测当前 **148 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性，以及按钮 WCAG 对比（`ButtonColorContrastTest`）与中英引导文案键值/禁用词守卫（`GazeCopyStringsTest`）；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`，含 `real-home-xl-zh` 大字号与 `real-home-capsule-overlay-zh` 胶囊叠帧回归）。
 
 **30 分钟稳定性浸泡**：`app/src/test/.../state/SoakSimulationTest.kt` 用固定种子与虚拟时钟驱动至少 45 模拟分钟（约每秒一个种子化操作，含三难度/每日/挑战码开局、暂停、中英切换、持久化往返），逐 tick 断言状态机不变量与全部命名上限（存活团子 ≤ 难度 `maxOnScreen`、排行榜 Top10/难度与全局 100、成就 12、称号 8、粒子 120/冲击波 8 等），并对账累计计数不回绕；整个战役墙钟 < 20 s。配套的头显 30 分钟真机浸泡协议（每 5 分钟检查项、卡顿/音频/输入/热/内存观察、所有者可选 `adb dumpsys` 命令、风险→代码位置映射表与结果回填表）见 [docs/SOAK_CHECKLIST.md](docs/SOAK_CHECKLIST.md)；JVM 仿真不能替代 PICO Space Pro 真机验收。
 
@@ -118,7 +118,7 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --no-daemon :app:recordStoreScreens
 
-# 2) 用最新真实截图合成 poster / detail-1..5 / square-poster（Pillow）
+# 2) 用最新真实截图合成 poster / detail-1..7 / square-poster（Pillow）
 uv run --with pillow python tools/make_poster.py
 #   本机也可用已装 Pillow 的共享资产 venv：/tmp/lamp-assets-venv/bin/python tools/make_poster.py
 
@@ -130,7 +130,7 @@ uv run --with pillow python tools/make_icon.py --accent '#C05F3C' --bg-bottom '#
 uv run --with pillow python tools/make_icon.py --check
 ```
 
-`store/poster-2560x1440.jpg`、`store/detail-1.jpg` … `store/detail-5.jpg` 与 `store/square-poster-1024.jpg` 现在都是真实 Compose 界面的合成图（JVM 渲染，非真机截图）。正式提交前仍建议在 PICO Space Pro 上采集 1–7 张原生 2560×1440 真实画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），用 `tools/make_poster.py --screenshot/--home/...` 或同等合成替换，并按 `docs/SPEC.md §15.3/§15.4` 完成真机走查与 30 分钟稳定性验收后回填清单。
+`store/poster-2560x1440.jpg`、`store/detail-1.jpg` … `store/detail-7.jpg` 与 `store/square-poster-1024.jpg` 现在都是真实 Compose 界面的合成图（JVM 渲染，非真机截图）。正式提交前仍建议在 PICO Space Pro 上采集 1–7 张原生 2560×1440 真实画面（钩子帧 → 注视蓄力/捏合击退 → 连击/大招 → 结算卡/分享图 → Hall 双窗口 → 设置），用 `tools/make_poster.py --screenshot/--home/...` 或同等合成替换，并按 `docs/SPEC.md §15.3/§15.4` 完成真机走查与 30 分钟稳定性验收后回填清单。
 
 ## 提交状态
 
