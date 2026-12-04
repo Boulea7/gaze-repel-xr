@@ -97,6 +97,10 @@ data class GazeCopy(
     val hallEmptyTitle: String,
     val hallEmptyBody: String,
     val hallEmptyCta: String,
+    // U5①: leaderboard primary CTA starts a round at the currently selected
+    // Hall difficulty; the lambda keeps the localized difficulty name in the
+    // sentence (ZH 用「标准」开一局 / EN Play Normal round).
+    val hallStartWithDifficulty: (difficultyName: String) -> String = { _ -> "" },
     val hallErrorTitle: String,
     val hallErrorBody: String,
     val retryButton: String,
@@ -284,6 +288,7 @@ object GazeStrings {
         hallEmptyTitle = "还没有排行榜记录",
         hallEmptyBody = "完成一局后，这里会显示三档难度各自的 Top10、称号与日期。",
         hallEmptyCta = "关闭窗口，去开一局",
+        hallStartWithDifficulty = { d -> "用「$d」开一局" },
         hallErrorTitle = "本地数据读取失败",
         hallErrorBody = "损坏的存档已被隔离，应用以空数据启动；可重试加载。",
         retryButton = "重试",
@@ -445,6 +450,7 @@ object GazeStrings {
         hallEmptyTitle = "No scores yet",
         hallEmptyBody = "Finish a round and the Top 10 for each difficulty, titles and dates appear here.",
         hallEmptyCta = "Close and play a round",
+        hallStartWithDifficulty = { d -> "Play $d round" },
         hallErrorTitle = "Could not read local data",
         hallErrorBody = "Corrupt saves were quarantined and the app started empty. Retry loading.",
         retryButton = "Retry",

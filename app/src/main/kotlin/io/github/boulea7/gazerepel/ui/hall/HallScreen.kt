@@ -40,6 +40,7 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.CheckCircle
 import com.pico.spatial.ui.design.icons.outlined.Lock
+import com.pico.spatial.ui.design.icons.outlined.PlayerPlay
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.gazerepel.audio.rememberGameAudioPlayer
 import io.github.boulea7.gazerepel.core.Achievements
@@ -55,6 +56,7 @@ import io.github.boulea7.gazerepel.tokens.GazeTokens
 import io.github.boulea7.gazerepel.tokens.gazeGlassSurface
 import io.github.boulea7.gazerepel.tokens.scaledBy
 import io.github.boulea7.gazerepel.ui.components.GazeGlassButton
+import io.github.boulea7.gazerepel.ui.components.GazePrimaryButton
 import io.github.boulea7.gazerepel.ui.components.GazeSegmented
 import io.github.boulea7.gazerepel.ui.components.GazeStateCard
 import io.github.boulea7.gazerepel.ui.game.drawBlobMark
@@ -115,6 +117,15 @@ fun HallScreen(bundle: Bundle?) {
             app.selectHallDifficulty(difficulty)
         },
         onRetry = { app.refreshData() },
+        // U5①: the leaderboard CTA starts a round at the Hall's currently
+        // selected difficulty first; the main window observes the new session
+        // and enters its countdown, then this Hall window closes so the player
+        // lands directly in the same-tier round (leaderboard -> play loop).
+        onStartRound = {
+            feedback.uiConfirm()
+            app.startRound(app.hallDifficulty)
+            closeGazeHall(navigator)
+        },
     )
 }
 
@@ -133,6 +144,7 @@ internal fun HallScreenContent(
     onSelectTab: (HallTab) -> Unit,
     onSelectDifficulty: (io.github.boulea7.gazerepel.core.Difficulty) -> Unit,
     onRetry: () -> Unit,
+    onStartRound: () -> Unit = {},
 ) {
     val app = GameApp.shared
     val fontMultiplier = app.settings.fontScale.multiplier
@@ -207,7 +219,7 @@ internal fun HallScreenContent(
                     fontMultiplier = fontMultiplier,
                 )
             } else if (app.hallTab == HallTab.LEADERBOARD) {
-                LeaderboardPane(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque, onClose = onClose)
+                LeaderboardPane(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque, onStartRound = onStartRound)
             } else {
                 AchievementWall(copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
             }
@@ -231,9 +243,12 @@ private fun LeaderboardPane(
     copy: GazeCopy,
     fontMultiplier: Float,
     opaque: Boolean,
-    onClose: () -> Unit,
+    onStartRound: () -> Unit,
 ) {
     val app = GameApp.shared
+    // The CTA names the Hall's currently selected tier so the closed loop is
+    // explicit: 用「标准」开一局 / Play Normal round (U5①).
+    val difficultyName = copy.difficultyNames[app.hallDifficulty].orEmpty()
     val entries = app.board.entries
         .filter { it.difficulty == app.hallDifficulty }
         .sortedWith(
@@ -257,8 +272,8 @@ private fun LeaderboardPane(
                     )
                 }
             },
-            actionLabel = copy.hallEmptyCta,
-            onAction = onClose,
+            actionLabel = copy.hallStartWithDifficulty(difficultyName),
+            onAction = onStartRound,
             fontMultiplier = fontMultiplier,
         )
         return
@@ -282,13 +297,23 @@ private fun LeaderboardPane(
             HeaderCell(copy.colDate, 92.dp, Alignment.End)
         }
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(entries, key = { it.id }) { entry ->
                 RankRow(entry = entry, rank = entries.indexOf(entry) + 1, copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
             }
         }
+        // U5① primary CTA: start the selected-difficulty round from the board.
+        // The list gives up one row of height (weighted) so the button always
+        // stays visible above the lifetime-totals footer without overlap.
+        GazePrimaryButton(
+            text = copy.hallStartWithDifficulty(difficultyName),
+            onClick = onStartRound,
+            modifier = Modifier.fillMaxWidth(),
+            fontMultiplier = fontMultiplier,
+            leadingIcon = PicoIcons.Outlined.PlayerPlay,
+        )
     }
 }
 
