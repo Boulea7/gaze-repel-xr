@@ -273,6 +273,19 @@ fun SettlementCard(
                                     color = GazeTokens.AccentStrong,
                                     letterSpacing = 0.08.sp,
                                 )
+                                // Item 3 / U13: explain the social loop under the
+                                // code so the strip reads as "send this to a
+                                // friend" rather than a bare identifier. One
+                                // ellipsized line keeps the compact chip grid on
+                                // screen (the green-check pixel guard).
+                                Text(
+                                    text = copy.challengeCodeHint,
+                                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                                    fontWeight = GazeTokens.WeightRegular,
+                                    color = GazeTokens.InkMuted,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
                             }
                             GazeGlassButton(
                                 text = if (copied) copy.challengeCopied else copy.challengeCopyButton,
