@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
@@ -76,6 +77,7 @@ fun GameHudTopBar(
     hud: HudSnapshot,
     copy: GazeCopy,
     fontMultiplier: Float,
+    reducedMotion: Boolean,
     onOpenHall: () -> Unit,
     onPause: () -> Unit,
 ) {
@@ -102,13 +104,20 @@ fun GameHudTopBar(
                 fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = if (lowTime) GazeTokens.DangerStrong else GazeTokens.InkPrimary,
+                // Tabular figures keep 1:02 / 0:59 from changing pill width.
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.semantics { contentDescription = copy.timeLabel(hud.timeMmSs) },
             )
         }
 
-        // Score.
+        // Score. Single-line pill isomorphic to the clock pill (glass P04):
+        // the old two-line label+value Column made this pill ~56dp tall and
+        // broke top/bottom/baseline alignment with the ~40dp clock/combo pills.
         HudPill(opaque = opaque) {
-            Column(horizontalAlignment = Alignment.Start) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
                     text = copy.scoreLabel,
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
@@ -120,13 +129,20 @@ fun GameHudTopBar(
                     fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightBold,
                     color = GazeTokens.InkPrimary,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         }
 
         // Combo (pop on each increment).
         if (hud.combo > 0) {
-            ComboPill(combo = hud.combo, copy = copy, fontMultiplier = fontMultiplier, opaque = opaque)
+            ComboPill(
+                combo = hud.combo,
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                opaque = opaque,
+                reducedMotion = reducedMotion,
+            )
         }
 
         Box(modifier = Modifier.weight(1f))
@@ -144,6 +160,7 @@ fun GameHudTopBar(
                 fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = if (lowCalm) GazeTokens.DangerStrong else GazeTokens.InkPrimary,
+                style = TextStyle(fontFeatureSettings = "tnum"),
             )
             MiniBar(
                 fraction = hud.calm / 100f,
@@ -170,6 +187,7 @@ fun GameHudTopBar(
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = if (hud.ultimateReady) GazeTokens.AccentStrong else GazeTokens.InkSecondary,
+                style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
 
@@ -251,7 +269,13 @@ private fun MiniBar(fraction: Float, color: Color, width: androidx.compose.ui.un
 }
 
 @Composable
-private fun ComboPill(combo: Int, copy: GazeCopy, fontMultiplier: Float, opaque: Boolean) {
+private fun ComboPill(
+    combo: Int,
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    opaque: Boolean,
+    reducedMotion: Boolean,
+) {
     val scale = remember { Animatable(1f) }
     LaunchedEffect(combo) {
         scale.snapTo(1.4f)
@@ -279,6 +303,7 @@ private fun ComboPill(combo: Int, copy: GazeCopy, fontMultiplier: Float, opaque:
             fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightBold,
             color = GazeTokens.AccentStrong,
+            style = TextStyle(fontFeatureSettings = "tnum"),
         )
     }
 }

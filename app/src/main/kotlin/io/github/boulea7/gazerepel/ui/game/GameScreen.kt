@@ -446,6 +446,7 @@ internal fun GamePlayingContent(
             hud = session.hud,
             copy = copy,
             fontMultiplier = fontMultiplier,
+            reducedMotion = reducedMotion,
             onOpenHall = onOpenHall,
             onPause = onPause,
         )

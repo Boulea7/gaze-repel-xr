@@ -28,6 +28,7 @@ import io.github.boulea7.gazerepel.ui.game.GamePlayingContent
 import io.github.boulea7.gazerepel.ui.game.SettlementCard
 import io.github.boulea7.gazerepel.ui.hall.HallScreenContent
 import io.github.boulea7.gazerepel.ui.home.HomeScreenContent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,6 +135,22 @@ class StoreScreenScreenshotTest {
         // always-clickable charging button.
         val sample = StoreScreenFixtures.playingSample(LocaleTag.EN, ready = true)
         captureStorePng("real-game-playing-en.png") { GameCaptureHost(sample) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realGamePlayingExtraLargeChinese() {
+        // glass P04 + I12 HUD regression: the 1.32x EXTRA_LARGE tier renders
+        // the unified single-line top-bar pills (score label+value on one row,
+        // tabular numerals) and the bottom capsule without overflow/clipping.
+        val sample = StoreScreenFixtures.playingSample(LocaleTag.ZH)
+        val png = captureStorePng("real-game-playing-xl-zh.png") {
+            GameCaptureHost(sample, fontMultiplier = FontScale.EXTRA_LARGE.multiplier)
+        }
+        val (width, height) = readPngDimensions(png)
+        assertEquals("XL game frame must keep the 1120x680dp xhdpi panel size", 2240, width)
+        assertEquals(1360, height)
+        assertTrue("XL game PNG must be a substantive render: ${png.length()} bytes", png.length() > 30_000)
     }
 
     @Test
@@ -288,7 +305,7 @@ class StoreScreenScreenshotTest {
     }
 
     @Composable
-    private fun GameCaptureHost(sample: PlayingSample) {
+    private fun GameCaptureHost(sample: PlayingSample, fontMultiplier: Float = 1f) {
         val copy = GazeStrings.forLocale(sample.locale)
         var stageSize by remember { mutableStateOf(Size.Zero) }
         Box(modifier = Modifier.fillMaxSize()) {
@@ -296,7 +313,7 @@ class StoreScreenScreenshotTest {
                 session = sample.session,
                 fx = sample.fx,
                 copy = copy,
-                fontMultiplier = 1f,
+                fontMultiplier = fontMultiplier,
                 reducedMotion = true,
                 stageSize = stageSize,
                 frameTick = 1L,
@@ -314,7 +331,7 @@ class StoreScreenScreenshotTest {
             ) {
                 GazeBottomCapsuleContent(
                     copy = copy,
-                    fontMultiplier = 1f,
+                    fontMultiplier = fontMultiplier,
                     opaque = false,
                     hud = sample.session.hud,
                     onToggleLocale = { },
