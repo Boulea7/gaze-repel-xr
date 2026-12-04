@@ -38,12 +38,14 @@ app:
   category: game
   icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB (tools/make_icon.py)
   landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB (required)
-  detail_images:                  # 1-7 images, 2560x1440 <=5 MiB; real Compose screens composited by tools/make_poster.py (detail-1..5: settlement, playing, home, leaderboard, achievements)
+  detail_images:                  # 1-7 images, 2560x1440 <=5 MiB; real Compose screens composited by tools/make_poster.py (detail-1..7: settlement, playing, home, leaderboard, achievements, challenge-code, daily)
     - store/detail-1.jpg
     - store/detail-2.jpg
     - store/detail-3.jpg
     - store/detail-4.jpg
     - store/detail-5.jpg
+    - store/detail-6.jpg
+    - store/detail-7.jpg
   videos: []
 
 version:
@@ -51,7 +53,7 @@ version:
   notes: |
     首个可玩实现：PICO Spatial Compose 6.3.4 白色液态玻璃空间界面；主菜单三档难度、3-2-1 倒计时、Canvas 团子波次与蓄力环、捏合/扳机/键盘击退、连击与里程碑、精神值、大招清屏、暂停与结算卡（称号/六项数据/新成就/分享图保存）；独立 GazeRepelHall 第二窗口（三难度 Top10 排行榜 + 12 成就墙 + 累计统计）与主窗口共享状态；设置侧栏偏好持久化；CC0 SoundPool 音效，击退/漏接按团子水平位置做等功率立体声像；刻意事件触觉、悬停零震动；Android 13+ 返回层级；默认中文、可切 English。
     已落地 GR-XXXX-XXXX 挑战码同种子约战（纯 Kotlin 编解码+主菜单输码弹窗+结算复制条+分享图印码）、首局三态凝视教练（真实 GameEvent 驱动，完成/跳过写入 profile 永久关闭）、每日挑战（本地日期→确定性种子，同日同波跨设备一致，每日最佳存 Profile.dailyBest，菜单/结算条/分享卡胶囊展示日期与最佳）；成就墙 3 列紧凑网格让 12 成就一屏全见；主菜单紧凑重排使全部入口与三步上手在 1120x680 面板一屏可见。
-    商店宽海报、detail-1..5 与方海报由 tools/make_poster.py 从 Roborazzi/Robolectric 在 JVM 渲染的最新真实 Compose 界面合成（新增 real-home-daily-zh、real-daily-settlement-zh、real-share-card-daily-zh 三帧并重生成 home/settlement 帧），图标与包内 R1001 图标为 make_icon.py 赤陶玻璃卡新图标；docs/ROADSHOW.md 提供 3 分钟分镜、头显操作手册、六维评分映射与 8 个评委问答。全量 132 个 JVM 测试 0 失败，vibelab_check 0 FAIL。上架前可再补 PICO Space Pro 真机 2560×1440 截图与眼动链路验收。
+    商店宽海报、detail-1..7 与方海报由 tools/make_poster.py 从 Roborazzi/Robolectric 在 JVM 渲染的最新真实 Compose 界面合成（detail-6 以真实 1080×1350 GR 挑战码分享卡 + 输码弹窗辅助框配 4 条要点呈现挑战码约战闭环，detail-7 以每日主页瓦片 + 每日结算双帧配 4 条要点呈现每日挑战闭环；结算帧的 5/6 个新成就为紧凑芯片一屏可见并带 GR 码条，固定按钮直达成就墙），图标与包内 R1001 图标为 make_icon.py 赤陶玻璃卡新图标；docs/ROADSHOW.md 提供 3 分钟分镜、头显操作手册、六维评分映射与 8 个评委问答。全量 138 个 JVM 测试 0 失败，vibelab_check 0 FAIL。上架前可再补 PICO Space Pro 真机 2560×1440 截图与眼动链路验收。
   # contact_email is intentionally omitted: the public repo must not carry a personal email.
   # review_notes: "Test path: Home -> pick difficulty -> Start -> gaze a blob ~0.6s -> pinch; open Hall from settlement."
 

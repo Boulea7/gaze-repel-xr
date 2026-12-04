@@ -34,6 +34,10 @@ Outputs (all exact pixel sizes, JPEG <= 5 MiB):
   store/detail-3.jpg              start / difficulty / how-to (2560x1440)
   store/detail-4.jpg              Hall leaderboard with bullet card (2560x1440)
   store/detail-5.jpg              Hall achievements wall with bullet card (2560x1440)
+  store/detail-6.jpg              GR challenge-code rematch loop: real 1080x1350
+                                  share card + code-dialog auxiliary frame (2560x1440)
+  store/detail-7.jpg              daily challenge loop: real home daily tile +
+                                  daily settlement frames with bullet card (2560x1440)
   store/square-poster-1024.jpg    Space Program square poster with the real home
 
 ``--screenshot PATH`` overrides the hero shot used by the wide poster (the
@@ -363,6 +367,7 @@ POSTER_CHIPS = [
     "连击 · 满屏大招",
     "排行榜与成就墙",
     "纯离线 · CC0 音效",
+    "挑战码约战 · 每日同波",
 ]
 POSTER_FOOTER = "github.com/Boulea7/gaze-repel-xr  ·  PICO Space Pro  ·  Vibe Lab"
 POSTER_CAPTION = "注视 → 蓄力 → 捏合退飞"
@@ -398,6 +403,27 @@ DETAIL_5_BULLETS = [
     "锁定成就显示达成条件与灰色锁",
     "成就与排行榜共享同一本地仓库",
 ]
+
+DETAIL_6_ZH = "挑战码约战 · 纯离线同波"
+DETAIL_6_EN = "Challenge codes: offline seed rematches"
+DETAIL_6_BULLETS = [
+    "结算卡与分享图印 GR-XXXX-XXXX：难度 + 32 位种子 + 6 位校验和",
+    "主菜单输入朋友的码，逐只复现完全相同的波次与难度",
+    "码就是一局种子：无账号、无网络、不申请 INTERNET 权限",
+    "真实 1080×1350 分享卡：挑战码、六项战绩与五只团子同框",
+]
+DETAIL_6_DIALOG_TAG = "主菜单输码弹窗"
+
+DETAIL_7_ZH = "每日挑战 · 日期种子同日同波"
+DETAIL_7_EN = "Daily challenge: date-seeded same waves"
+DETAIL_7_BULLETS = [
+    "按本地日期派生确定性种子，当天所有玩家同一波团子",
+    "固定标准难度，每日最佳分只保存在本机 Profile",
+    "主菜单瓦片、结算条、分享卡三处同步日期与今日最佳",
+    "菜单与结算均为 JVM Roborazzi 渲染的真实 Compose 帧",
+]
+DETAIL_7_HOME_TAG = "主菜单每日入口"
+DETAIL_7_SETTLEMENT_TAG = "每日结算"
 
 
 # --------------------------------------------------------------------------- #
@@ -543,6 +569,204 @@ def make_detail_side(shot: Image.Image, font_path: Path | None,
     return canvas.convert("RGB")
 
 
+def _draw_caption_pill(
+    d: ImageDraw.ImageDraw,
+    center_x: int,
+    y0: int,
+    text: str,
+    font_path: Path | None,
+    font_size: int = 32,
+) -> tuple[int, int, int, int]:
+    """Ink-filled white-text caption pill (POSTER_CAPTION grammar), centered
+    on ``center_x`` with its top at ``y0``; returns the pill box."""
+    font = load_font(font_size, 600, font_path)
+    width = int(text_width(d, text, font)) + 64
+    height = font_size + 32
+    box = (center_x - width // 2, y0, center_x + width // 2, y0 + height)
+    pill(d, box, fill=INK + (238,), radius=height // 2)
+    d.text(
+        (box[0] + 32, (box[1] + box[3]) // 2),
+        text, font=font, fill=WHITE, anchor="lm",
+    )
+    return box
+
+
+def _draw_frame_tag(
+    d: ImageDraw.ImageDraw,
+    frame_box: tuple[int, int, int, int],
+    text: str,
+    font_path: Path | None,
+    font_size: int = 30,
+) -> tuple[int, int, int, int]:
+    """Small ink tag pill pinned to the top-right inner corner of a frame."""
+    font = load_font(font_size, 600, font_path)
+    width = int(text_width(d, text, font)) + 48
+    height = font_size + 22
+    x1 = frame_box[2] - 20
+    y0 = frame_box[1] + 20
+    box = (x1 - width, y0, x1, y0 + height)
+    pill(d, box, fill=INK + (224,), radius=height // 2)
+    d.text(
+        (box[0] + 24, (box[1] + box[3]) // 2),
+        text, font=font, fill=WHITE, anchor="lm",
+    )
+    return box
+
+
+def crop_dialog_card(shot: Image.Image) -> Image.Image:
+    """Crop the real challenge-dialog host frame (2240x1360) to the centered
+    dialog card with a small margin. The host is mostly the dimmed scrim
+    around the card, so framing the whole shot made the auxiliary frame read
+    as an empty grey box with a tiny dialog; the crop keeps the input field,
+    粘贴/关闭 buttons and the CTA legible in the detail-6 side frame."""
+    w, h = shot.size
+    box = (int(w * 0.185), int(h * 0.295), int(w * 0.815), int(h * 0.705))
+    return shot.crop(box)
+
+
+def make_detail_challenge_loop(
+    share_shot: Image.Image,
+    dialog_shot: Image.Image,
+    font_path: Path | None,
+) -> Image.Image:
+    """detail-6: the GR challenge-code rematch closed loop.
+
+    Right hero frame is the real 1080x1350 share card (large GR code, six
+    stats, five blobs); the left column stacks a four-point glass bullet card
+    and the real code-input dialog as a small auxiliary frame with an ink
+    caption pill underneath.
+    """
+    canvas = gradient_bg((W, H)).convert("RGBA")
+    soft_glows(
+        canvas,
+        [
+            (0.12, 0.12, 0.20, BLOB_LAVENDER, 58),
+            (0.92, 0.88, 0.22, BLOB_GREEN, 55),
+        ],
+        blur=120,
+    )
+    d = ImageDraw.Draw(canvas)
+
+    font_cap = load_font(88, 700, font_path)
+    font_cap_en = load_font(42, 700, font_path)
+    d.text((110, 60), DETAIL_6_ZH, font=font_cap, fill=INK)
+    d.text((114, 172), DETAIL_6_EN, font=font_cap_en, fill=ACCENT_DEEP)
+
+    # Right main frame: the vertical share card (source AR 1080/1350 = 0.8).
+    share_box = fit_contain(
+        (1500, 250, 2450, 1396), share_shot.size[0] / share_shot.size[1],
+    )
+    decorative_rings(canvas, ((share_box[0] + share_box[2]) / 2,
+                              (share_box[1] + share_box[3]) / 2))
+    paste_screen_frame(canvas, share_shot, share_box, radius=44)
+
+    # Left upper bullet glass card (same card grammar as make_detail_side).
+    font_bullet = load_font(36, 500, font_path)
+    bullet_x = 146  # card left edge lands at x=110 after pad_x=36
+    bullet_max_w = 1240
+    block_h = measure_bullet_list(d, DETAIL_6_BULLETS, font_bullet, bullet_max_w, gap=40)
+    pad_x, pad_y = 36, 44
+    card_w = bullet_max_w + 34 + pad_x * 2
+    card_h = block_h + pad_y * 2
+    card_x = bullet_x - pad_x
+    card_y0 = 285
+    card_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card_layer)
+    cd.rounded_rectangle(
+        (card_x, card_y0, card_x + card_w, card_y0 + card_h),
+        radius=36, fill=(255, 255, 255, 214),
+        outline=GLASS_HAIRLINE + (255,), width=2,
+    )
+    canvas.alpha_composite(card_layer)
+    draw_bullet_list(
+        d, DETAIL_6_BULLETS, (bullet_x, card_y0 + pad_y),
+        bullet_max_w, font_bullet, gap=40,
+    )
+
+    # Left lower auxiliary frame: the real code-input dialog, cropped to the
+    # dialog card so the controls stay legible; the area leaves a caption band
+    # below the frame for the ink pill.
+    dialog_card = crop_dialog_card(dialog_shot)
+    dialog_area = (110, 780, 1420, 1330)
+    dialog_box = fit_contain(
+        dialog_area, dialog_card.size[0] / dialog_card.size[1],
+    )
+    paste_screen_frame(canvas, dialog_card, dialog_box, radius=36)
+    _draw_caption_pill(
+        d,
+        center_x=(dialog_box[0] + dialog_box[2]) // 2,
+        y0=1342,
+        text=DETAIL_6_DIALOG_TAG,
+        font_path=font_path,
+        font_size=32,
+    )
+    return canvas.convert("RGB")
+
+
+def make_detail_daily_loop(
+    home_shot: Image.Image,
+    settlement_shot: Image.Image,
+    font_path: Path | None,
+) -> Image.Image:
+    """detail-7: the daily-challenge closed loop.
+
+    Left column stacks the real HOME daily-entry frame (date + today's best
+    tile) and the real daily-settlement frame (date strip + 3240); the right
+    glass bullet card reuses make_detail_side's exact column parameters and is
+    centred on the two-frame stack. Small ink corner tags label each frame.
+    """
+    canvas = gradient_bg((W, H)).convert("RGBA")
+    soft_glows(
+        canvas,
+        [
+            (0.12, 0.12, 0.20, BLOB_LAVENDER, 58),
+            (0.92, 0.88, 0.22, BLOB_GREEN, 55),
+        ],
+        blur=120,
+    )
+    d = ImageDraw.Draw(canvas)
+
+    font_cap = load_font(88, 700, font_path)
+    font_cap_en = load_font(42, 700, font_path)
+    d.text((110, 60), DETAIL_7_ZH, font=font_cap, fill=INK)
+    d.text((114, 172), DETAIL_7_EN, font=font_cap_en, fill=ACCENT_DEEP)
+
+    home_box = fit_contain((90, 268, 1560, 830), home_shot.size[0] / home_shot.size[1])
+    paste_screen_frame(canvas, home_shot, home_box, radius=36)
+    settlement_box = fit_contain(
+        (90, 880, 1560, 1408), settlement_shot.size[0] / settlement_shot.size[1],
+    )
+    paste_screen_frame(canvas, settlement_shot, settlement_box, radius=36)
+    _draw_frame_tag(d, home_box, DETAIL_7_HOME_TAG, font_path)
+    _draw_frame_tag(d, settlement_box, DETAIL_7_SETTLEMENT_TAG, font_path)
+
+    # Right bullet card: exact make_detail_side right-column parameters,
+    # vertically centred on the midpoint of the two-frame stack.
+    font_bullet = load_font(36, 500, font_path)
+    bullet_x = 1660
+    bullet_max_w = 780
+    block_h = measure_bullet_list(d, DETAIL_7_BULLETS, font_bullet, bullet_max_w, gap=40)
+    pad_x, pad_y = 36, 44
+    card_w = bullet_max_w + 34 + pad_x * 2
+    card_h = block_h + pad_y * 2
+    card_x = bullet_x - pad_x
+    stack_mid_y = (home_box[1] + settlement_box[3]) / 2
+    card_y0 = int(stack_mid_y - card_h / 2)
+    card_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card_layer)
+    cd.rounded_rectangle(
+        (card_x, card_y0, card_x + card_w, card_y0 + card_h),
+        radius=36, fill=(255, 255, 255, 214),
+        outline=GLASS_HAIRLINE + (255,), width=2,
+    )
+    canvas.alpha_composite(card_layer)
+    draw_bullet_list(
+        d, DETAIL_7_BULLETS, (bullet_x, card_y0 + pad_y),
+        bullet_max_w, font_bullet, gap=40,
+    )
+    return canvas.convert("RGB")
+
+
 def make_square_poster(home_shot: Image.Image, font_path: Path | None) -> Image.Image:
     """1024x1024 Space Program poster: brand title block on top and the real
     home screen in a wide glass frame below."""
@@ -620,6 +844,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="Leaderboard shot for detail-4 (default: real-hall-leaderboard-zh.png)")
     parser.add_argument("--achievements", type=Path, default=None,
                         help="Achievements shot for detail-5 (default: real-hall-achievements-zh.png)")
+    parser.add_argument("--challenge-share", type=Path, default=None,
+                        help="Challenge share-card shot for detail-6 (default: real-share-card-challenge-zh.png)")
+    parser.add_argument("--challenge-dialog", type=Path, default=None,
+                        help="Challenge-code dialog shot for detail-6 (default: real-challenge-dialog-zh.png)")
+    parser.add_argument("--daily-home", type=Path, default=None,
+                        help="Daily home tile shot for detail-7 (default: real-home-daily-zh.png)")
+    parser.add_argument("--daily-settlement", type=Path, default=None,
+                        help="Daily settlement shot for detail-7 (default: real-daily-settlement-zh.png)")
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
     args = parser.parse_args(argv)
 
@@ -634,12 +866,20 @@ def main(argv: list[str] | None = None) -> int:
     settlement_path = (args.settlement or (screens_dir / "real-settlement-zh.png")).resolve()
     leaderboard_path = (args.leaderboard or (screens_dir / "real-hall-leaderboard-zh.png")).resolve()
     achievements_path = (args.achievements or (screens_dir / "real-hall-achievements-zh.png")).resolve()
+    challenge_share_path = (args.challenge_share or (screens_dir / "real-share-card-challenge-zh.png")).resolve()
+    challenge_dialog_path = (args.challenge_dialog or (screens_dir / "real-challenge-dialog-zh.png")).resolve()
+    daily_home_path = (args.daily_home or (screens_dir / "real-home-daily-zh.png")).resolve()
+    daily_settlement_path = (args.daily_settlement or (screens_dir / "real-daily-settlement-zh.png")).resolve()
 
     play = load_shot(poster_path, "poster/core-play")
     home = load_shot(home_path, "home")
     settlement = load_shot(settlement_path, "settlement")
     leaderboard = load_shot(leaderboard_path, "hall-leaderboard")
     achievements = load_shot(achievements_path, "hall-achievements")
+    challenge_share = load_shot(challenge_share_path, "challenge-share")
+    challenge_dialog = load_shot(challenge_dialog_path, "challenge-dialog")
+    daily_home = load_shot(daily_home_path, "daily-home")
+    daily_settlement = load_shot(daily_settlement_path, "daily-settlement")
 
     outputs: list[tuple[Image.Image, Path, tuple[int, int]]] = [
         (make_wide_poster(play, font_path), out_dir / "poster-2560x1440.jpg", (W, H)),
@@ -653,6 +893,10 @@ def main(argv: list[str] | None = None) -> int:
          out_dir / "detail-4.jpg", (W, H)),
         (make_detail_side(achievements, font_path, DETAIL_5_ZH, DETAIL_5_EN, DETAIL_5_BULLETS),
          out_dir / "detail-5.jpg", (W, H)),
+        (make_detail_challenge_loop(challenge_share, challenge_dialog, font_path),
+         out_dir / "detail-6.jpg", (W, H)),
+        (make_detail_daily_loop(daily_home, daily_settlement, font_path),
+         out_dir / "detail-7.jpg", (W, H)),
         (make_square_poster(home, font_path), out_dir / "square-poster-1024.jpg", (SQUARE, SQUARE)),
     ]
 

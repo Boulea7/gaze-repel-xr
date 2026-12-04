@@ -2,7 +2,7 @@
 
 This folder holds the PICO Vibe Lab and PICO Space Program marketing assets for
 **Gaze Repel（眼神退退退 / GAZE REPEL）**. The store JPGs are real interfaces:
-`poster-2560x1440.jpg`, `detail-1.jpg` … `detail-5.jpg` and
+`poster-2560x1440.jpg`, `detail-1.jpg` … `detail-7.jpg` and
 `square-poster-1024.jpg` are composed by `../tools/make_poster.py` from the
 latest `screens/real-*.png` renders — real production Compose screens rasterized
 on the JVM by Roborazzi/Robolectric — framed in the white liquid-glass language
@@ -36,7 +36,7 @@ re-compositing after UI changes.
 | --- | --- | --- | --- |
 | `icon-1024.jpg` | 1024×1024 JPG, ≤ 4 MiB, sRGB, no EXIF | OVERTIME worry blob centred on one terracotta glass card over the warm R1001 circle | Vibe Lab app icon (optional in the form) |
 | `poster-2560x1440.jpg` | 2560×1440 (16:9) JPG, ≤ 5 MiB | Left title/copy + right real `real-game-playing-zh.png` in a glass frame | Wide poster, **required** |
-| `detail-1.jpg` … `detail-5.jpg` | 2560×1440 JPG, ≤ 5 MiB each, 1–7 images | Real settlement / playing / home / leaderboard / achievements screens with bilingual captions; detail-4/5 add bullet cards | Detail images, **required**; all five listed in `../vibelab.yaml` |
+| `detail-1.jpg` … `detail-7.jpg` | 2560×1440 JPG, ≤ 5 MiB each, 1–7 images | Real settlement / playing / home / leaderboard / achievements screens with bilingual captions; detail-4/5 add bullet cards; detail-6 pairs the real GR challenge-code share card with the code-input dialog and four loop bullets; detail-7 pairs the daily home tile with the daily settlement frame and four loop bullets | Detail images, **required**; all seven listed in `../vibelab.yaml` |
 | `square-poster-1024.jpg` | 1024×1024 JPG, ≤ 5 MiB | Brand title block + framed real `real-home-zh.png` | Space Program contest square poster |
 | `source/icon-source-1024.png` | 1024×1024 transparent PNG | Face-only OVERTIME blob source, 400×384 mark bbox centred | Input to `make_icon.py` / `make_brand_art.py` |
 
@@ -69,7 +69,7 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --no-daemon :app:recordStoreScreens
 
-# Compose poster + detail-1..5 + square poster from the latest screens:
+# Compose poster + detail-1..7 + square poster from the latest screens:
 uv run --with pillow python tools/make_poster.py
 # or:  /tmp/lamp-assets-venv/bin/python tools/make_poster.py
 
@@ -214,7 +214,7 @@ the independent Hall window is `960x720 dp` (`Main.kt`
 
 These JVM renders need no headset and no adb; they are reproducible on any
 machine with the JDK 21 / Android SDK environment above. `tools/make_poster.py`
-composites them into the committed marketing JPGs (poster, detail-1..5, square
+composites them into the committed marketing JPGs (poster, detail-1..7, square
 poster); the PNGs can also be used directly as store detail images.
 
 ## Real-device screenshots (owner follow-up)
@@ -229,7 +229,7 @@ Before the final submission, optionally upgrade to device captures:
    hook frame (gaze charge + repel) → core play with all five blob types →
    combo/milestone banner → full-screen ultimate → settlement card → Hall
    leaderboard/achievements window → settings + privacy entry.
-2. Replace or extend `detail-1.jpg` … `detail-5.jpg` (up to `detail-7.jpg`) in
+2. Replace or extend `detail-1.jpg` … `detail-7.jpg` in
    the narrative order recommended by `../docs/VIBELAB_RULES.md`: hook → core
    flow → Space Pro capabilities → multi-window → art → share card. Keep each
    ≤ 5 MiB and exact dimensions, list every path in `../vibelab.yaml`, and
