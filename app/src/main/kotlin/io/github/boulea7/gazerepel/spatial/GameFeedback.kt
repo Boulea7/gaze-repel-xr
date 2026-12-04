@@ -1,6 +1,7 @@
 package io.github.boulea7.gazerepel.spatial
 
 import io.github.boulea7.gazerepel.audio.GameAudioPlayer
+import io.github.boulea7.gazerepel.audio.StereoPan
 import io.github.boulea7.gazerepel.state.GameApp
 
 /**
@@ -29,13 +30,24 @@ class GameFeedback(
         if (settings.soundEnabled) audio.play(GameAudioPlayer.Cue.UI_CONFIRM, settings.volume)
     }
 
-    /** Pinch / trigger / keyboard repel commit: 18 ms pinch pulse + boing. */
-    fun repel(blobId: Long) {
+    /**
+     * Pinch / trigger / keyboard repel commit: 18 ms pinch pulse + boing.
+     * [xNorm] is the victim blob's normalized horizontal play-area position
+     * (0 far left .. 1 far right); the boing is equal-power stereo panned so
+     * the cue feels attached to the blob. Defaults to center for callers that
+     * do not have a position.
+     */
+    fun repel(blobId: Long, xNorm: Float = CENTER_X_NORM) {
         if (settings.hapticsEnabled) haptic.commitPinch()
         if (settings.soundEnabled) {
             // Tiny deterministic pitch variety per blob.
             val rate = 0.94f + (blobId % 7L) * 0.02f
-            audio.play(GameAudioPlayer.Cue.REPEL_BOING, settings.volume, rate = rate)
+            audio.play(
+                GameAudioPlayer.Cue.REPEL_BOING,
+                settings.volume,
+                rate = rate,
+                pan = StereoPan.volumes(xNorm),
+            )
         }
     }
 
@@ -55,10 +67,19 @@ class GameFeedback(
         if (settings.hapticsEnabled) haptic.milestoneSecond()
     }
 
-    /** Blob reached the near line: gentle low drop + destructive-style haptic. */
-    fun escape() {
+    /**
+     * Blob reached the near line (a miss): gentle low drop + destructive-style
+     * haptic. [xNorm] positions the drop in the stereo field like [repel].
+     */
+    fun escape(blobId: Long, xNorm: Float = CENTER_X_NORM) {
         if (settings.hapticsEnabled) haptic.destructiveConfirm()
-        if (settings.soundEnabled) audio.play(GameAudioPlayer.Cue.ESCAPE_DROP, settings.volume)
+        if (settings.soundEnabled) {
+            audio.play(
+                GameAudioPlayer.Cue.ESCAPE_DROP,
+                settings.volume,
+                pan = StereoPan.volumes(xNorm),
+            )
+        }
     }
 
     /** Ultimate release: strong pulse + whoosh; the follow-up pulse is scheduled by the screen. */
@@ -83,4 +104,9 @@ class GameFeedback(
 
     fun pauseAudio() = audio.pauseAll()
     fun resumeAudio() = audio.resumeAll()
+
+    companion object {
+        /** Center of the normalized play-area horizontal axis. */
+        const val CENTER_X_NORM: Float = 0.5f
+    }
 }

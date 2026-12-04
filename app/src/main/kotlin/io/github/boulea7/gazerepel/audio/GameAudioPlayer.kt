@@ -51,13 +51,26 @@ class GameAudioPlayer(private val appContext: Context) {
     /**
      * Plays [cue] at [masterVolume] (0..1, the Settings volume) scaled by the
      * cue's own mix gain. [rate] slightly varies the boing pitch for variety.
+     *
+     * When [pan] is non-null the cue is stereo-panned for a blob at a horizontal
+     * play-area position (equal-power law from [StereoPan]); the master volume and
+     * the Settings sound switch still gate the whole cue at the call site. When
+     * [pan] is null both channels get the same mono volume (UI / non-positional
+     * cues keep the historical fixed equal-volume behavior).
      */
-    fun play(cue: Cue, masterVolume: Float = 0.8f, rate: Float = 1f) {
+    fun play(
+        cue: Cue,
+        masterVolume: Float = 0.8f,
+        rate: Float = 1f,
+        pan: StereoPanVolumes? = null,
+    ) {
         if (masterVolume <= 0f) return
         val id = soundIds[cue] ?: return
-        val volume = (masterVolume.coerceIn(0f, 1f) * cue.gain).coerceIn(0f, 1f)
+        val mix = (masterVolume.coerceIn(0f, 1f) * cue.gain).coerceIn(0f, 1f)
+        val leftVolume = if (pan == null) mix else (mix * pan.left).coerceIn(0f, 1f)
+        val rightVolume = if (pan == null) mix else (mix * pan.right).coerceIn(0f, 1f)
         try {
-            soundPool.play(id, volume, volume, 1, 0, rate.coerceIn(0.75f, 1.25f))
+            soundPool.play(id, leftVolume, rightVolume, 1, 0, rate.coerceIn(0.75f, 1.25f))
         } catch (_: Throwable) {
             // Audio service unavailable — ignore.
         }

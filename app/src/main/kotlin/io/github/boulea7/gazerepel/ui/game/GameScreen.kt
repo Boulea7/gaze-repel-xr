@@ -490,6 +490,21 @@ private fun handleGameEvents(
         return StageGeometry.center(stageSize, blob, engine.playTimeMs)
     }
 
+    /**
+     * Normalized horizontal play-area position (0 far left .. 1 far right) of
+     * the blob at [blobId], derived from the same [StageGeometry] x fraction
+     * used by the Canvas/hit boxes (lane + wobble). Falls back to the deterministic
+     * lane and finally center when the stage size or blob is unavailable; the pan
+     * math clamps anyway.
+     */
+    fun blobXNorm(blobId: Long): Float {
+        val blob = engine.allBlobs().firstOrNull { it.id == blobId }
+        if (blob == null) return GameFeedback.CENTER_X_NORM
+        if (stageSize == Size.Zero || stageSize.width <= 0f) return blob.laneX.coerceIn(0f, 1f)
+        val xFraction = StageGeometry.center(stageSize, blob, engine.playTimeMs).x / stageSize.width
+        return xFraction.coerceIn(0f, 1f)
+    }
+
     for (event in events) {
         // The coach state machine observes the same event stream before the
         // feedback/FX when-branch; its stage drives the CoachBubble overlay.
@@ -514,7 +529,8 @@ private fun handleGameEvents(
             is GameEvent.BlobRepelled -> {
                 val outcome = event.outcome
                 // Ultimate-cleared blobs share one whoosh/haptic from UltimateReleased.
-                if (!outcome.viaUltimate) feedback.repel(outcome.blobId)
+                // The single-blob hit boing is stereo-panned from the victim's x.
+                if (!outcome.viaUltimate) feedback.repel(outcome.blobId, blobXNorm(outcome.blobId))
                 blobCenter(outcome.blobId)?.let { c ->
                     val blob = engine.allBlobs().firstOrNull { it.id == outcome.blobId }
                     val radius = blob?.let { StageGeometry.radiusPx(stageSize, it) } ?: 40f
@@ -538,7 +554,7 @@ private fun handleGameEvents(
             }
 
             is GameEvent.BlobEscaped -> {
-                feedback.escape()
+                feedback.escape(event.blobId, blobXNorm(event.blobId))
                 blobCenter(event.blobId)?.let { c ->
                     fx.burst(c.x, c.y, GazeTokens.Blob.ink(event.type), count = 10, power = 0.5f)
                 }
