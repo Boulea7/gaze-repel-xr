@@ -66,7 +66,9 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 python3 -I tools/test_vibelab_check.py
 ```
 
-JVM 单测当前 **132 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`）。
+JVM 单测当前 **138 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`）。
+
+**30 分钟稳定性浸泡**：`app/src/test/.../state/SoakSimulationTest.kt` 用固定种子与虚拟时钟驱动至少 45 模拟分钟（约每秒一个种子化操作，含三难度/每日/挑战码开局、暂停、中英切换、持久化往返），逐 tick 断言状态机不变量与全部命名上限（存活团子 ≤ 难度 `maxOnScreen`、排行榜 Top10/难度与全局 100、成就 12、称号 8、粒子 120/冲击波 8 等），并对账累计计数不回绕；整个战役墙钟 < 20 s。配套的头显 30 分钟真机浸泡协议（每 5 分钟检查项、卡顿/音频/输入/热/内存观察、所有者可选 `adb dumpsys` 命令、风险→代码位置映射表与结果回填表）见 [docs/SOAK_CHECKLIST.md](docs/SOAK_CHECKLIST.md)；JVM 仿真不能替代 PICO Space Pro 真机验收。
 
 ## 目录结构
 
@@ -134,4 +136,4 @@ uv run --with pillow python tools/make_icon.py --check
 
 - 离线 `assembleDebug` + `testDebugUnitTest` 与 `vibelab_check.py`（含 release-unsigned APK 对齐检查）在本机通过。
 - 代码提交在本地 `main`；按任务纪律未执行 push。Vibe Lab 云端拉码前需由仓库所有者在 GitHub 创建公开仓库 `Boulea7/gaze-repel-xr`（与 `vibelab.yaml` 的 `build.repo_url` 一致）并推送，提交表单填写完整 40 位 Commit SHA。
-- 真机验收（眼动链路、Hall 独立窗口、MediaStore 相册、30 分钟稳定性）尚待在 PICO Space Pro 上执行，清单见 `docs/SPEC.md`。
+- 真机验收（眼动链路、Hall 独立窗口、MediaStore 相册、30 分钟稳定性）尚待在 PICO Space Pro 上执行；30 分钟浸泡协议与风险映射见 [docs/SOAK_CHECKLIST.md](docs/SOAK_CHECKLIST.md)，完整真机走查清单见 `docs/SPEC.md` §15（Agent 不代勾真机复选框）。

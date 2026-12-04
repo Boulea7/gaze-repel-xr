@@ -187,6 +187,13 @@ class FxState {
             bornMs = timeMs,
             maxRadiusPx = maxRadiusPx,
         )
+        // Defense-in-depth hard cap symmetric with [MAX_PARTICLES]. [advance]
+        // already expires rings after [Shockwave.lifeMs] every frame, so normal
+        // play never approaches this; the cap guarantees the list cannot grow
+        // unbounded if a caller emits bursts without advancing the clock.
+        while (shockwaves.size > MAX_SHOCKWAVES) {
+            shockwaves.removeAt(0)
+        }
     }
 
     fun showBanner(text: String, sub: String? = null) {
@@ -207,5 +214,8 @@ class FxState {
 
     companion object {
         const val MAX_PARTICLES = 120
+
+        /** Hard cap on concurrent ultimate shockwave rings; oldest dropped first. */
+        const val MAX_SHOCKWAVES = 8
     }
 }

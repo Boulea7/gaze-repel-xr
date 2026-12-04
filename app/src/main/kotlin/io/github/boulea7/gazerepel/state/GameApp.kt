@@ -322,20 +322,28 @@ class GameApp {
                 isNewRecord = isNewRecord,
                 daily = daily,
             )
-            val fileName = "GazeRepel_${result.sessionId.take(8)}.png"
-            val uri = MediaStoreSaver.saveShareCard(appContext, bitmap, fileName)
-            bitmap.recycle()
-            if (uri == null) {
-                ShareSaveOutcome.Failure
-            } else {
-                val recordedShare = repository.recordShareSaved()
-                profile = recordedShare.profile
-                ShareSaveOutcome.Success(
-                    newAchievementNames = recordedShare.newAchievements.map {
-                        if (settings.locale.id == "en") it.en else it.zh
-                    },
-                )
+            // The share card is a 1080x1350 ARGB_8888 bitmap (~5.8 MB native
+            // memory). Recycle on every exit path — including a throw from the
+            // MediaStore write or the profile update — so a long session with
+            // repeated share saves cannot leak bitmap memory.
+            val outcome = try {
+                val fileName = "GazeRepel_${result.sessionId.take(8)}.png"
+                val uri = MediaStoreSaver.saveShareCard(appContext, bitmap, fileName)
+                if (uri == null) {
+                    ShareSaveOutcome.Failure
+                } else {
+                    val recordedShare = repository.recordShareSaved()
+                    profile = recordedShare.profile
+                    ShareSaveOutcome.Success(
+                        newAchievementNames = recordedShare.newAchievements.map {
+                            if (settings.locale.id == "en") it.en else it.zh
+                        },
+                    )
+                }
+            } finally {
+                bitmap.recycle()
             }
+            outcome
         } catch (t: Throwable) {
             ShareSaveOutcome.Failure
         } finally {
