@@ -25,7 +25,6 @@ import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import io.github.boulea7.gazerepel.i18n.GazeStrings
 import io.github.boulea7.gazerepel.state.GameApp
 import io.github.boulea7.gazerepel.state.RoundSession
-import io.github.boulea7.gazerepel.tokens.GazeTokens
 
 /**
  * Transparent >= 60dp hit boxes, one per active blob, positioned from the same
@@ -53,13 +52,17 @@ fun BlobHitLayer(
     if (stageSize == Size.Zero) return
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val blobs = engine.activeBlobs()
+        // Depth-ascending order matches GameCanvas' far→near paint order: the
+        // nearest blob's hit node is added last and is therefore the topmost
+        // child for overlap hit-testing (interaction I05).
+        val blobs = HitGeometry.placementOrder(engine.activeBlobs())
         for (blob in blobs) {
             val center = StageGeometry.center(stageSize, blob, engine.playTimeMs)
             val visualRadius = StageGeometry.radiusPx(stageSize, blob)
-            val visualDiameterDp = with(density) { (visualRadius * 2f).toDp() }
-            val expandedHit = visualDiameterDp + 16.dp
-            val hitSize = if (expandedHit > GazeTokens.HitMin) expandedHit else GazeTokens.HitMin
+            // Expand the square hit box to cover the charge-ring outer edge
+            // (1.385r + tolerance) with the 60 dp minimum floor (I06).
+            val visualRadiusDp = with(density) { visualRadius.toDp() }
+            val hitSize = HitGeometry.hitSizeDp(visualRadiusDp.value).dp
             val hitPx = with(density) { hitSize.toPx() }
             val topLeftX = (center.x - hitPx / 2f).toInt()
             val topLeftY = (center.y - hitPx / 2f).toInt()
