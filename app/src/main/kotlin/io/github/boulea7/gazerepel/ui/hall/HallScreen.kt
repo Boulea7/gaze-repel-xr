@@ -3,12 +3,14 @@ package io.github.boulea7.gazerepel.ui.hall
 import android.os.Bundle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,16 +18,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
@@ -382,22 +390,49 @@ private fun ValueCell(text: String, width: androidx.compose.ui.unit.Dp, color: a
 @Composable
 private fun AchievementWall(copy: GazeCopy, fontMultiplier: Float, opaque: Boolean) {
     val app = GameApp.shared
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(Achievements.ALL, key = { it.id }) { def ->
-            val unlockedAt = app.profile.achievements[def.id]
-            val unlocked = unlockedAt != null
-            AchievementCard(
-                name = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.en else def.zh,
-                desc = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.enDesc else def.zhDesc,
-                unlocked = unlocked,
-                unlockedDate = unlockedAt?.let { GameDates.formatDate(it) },
-                fontMultiplier = fontMultiplier,
-                opaque = opaque,
+    // Candidate #2/#6/#11: three compact columns put all 12 achievements in a
+    // single 3x4 viewport on the real 960x720dp Hall window (the old 2-column
+    // grid clipped row 4 and hid rows 5-6 behind the totals footer).
+    val gridState = rememberLazyGridState()
+    val canScrollForward by remember { derivedStateOf { gridState.canScrollForward } }
+    val fadeColor = if (opaque) GazeTokens.SolidSurface else Color(0xFFFDFBF7)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(Achievements.ALL, key = { it.id }) { def ->
+                val unlockedAt = app.profile.achievements[def.id]
+                val unlocked = unlockedAt != null
+                AchievementCard(
+                    name = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.en else def.zh,
+                    desc = if (app.settings.locale == io.github.boulea7.gazerepel.core.LocaleTag.EN) def.enDesc else def.zhDesc,
+                    unlocked = unlocked,
+                    unlockedDate = unlockedAt?.let { GameDates.formatDate(it) },
+                    fontMultiplier = fontMultiplier,
+                    opaque = opaque,
+                )
+            }
+        }
+
+        // Bottom fade signals more rows when the grid actually scrolls (large
+        // font tier / reduced viewport); identical language to SettlementCard.
+        if (canScrollForward) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            1f to fadeColor,
+                        ),
+                    ),
             )
         }
     }
@@ -415,21 +450,23 @@ private fun AchievementCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // D-pad / Tab can reach all 12 cards (spatial focus parity).
+            .focusable()
             .gazeGlassSurface(
                 shape = RoundedCornerShape(GazeTokens.RadiusRow),
                 fill = if (unlocked) GazeTokens.GlassCard else GazeTokens.GlassPillSoft,
                 opaque = opaque,
             )
-            .padding(14.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Plain soft-fill icon tile (same pattern as SettlementCard's new
         // achievement tile); an opaque gazeGlassSurface would replace the
         // SuccessSoft/Track fill with SolidSurface and erase the color coding.
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(44.dp)
                 .clip(RoundedCornerShape(GazeTokens.RadiusIcon))
                 .background(if (unlocked) GazeTokens.SuccessSoft else GazeTokens.Track),
             contentAlignment = Alignment.Center,
@@ -438,21 +475,25 @@ private fun AchievementCard(
                 imageVector = if (unlocked) PicoIcons.Outlined.CheckCircle else PicoIcons.Outlined.Lock,
                 contentDescription = name,
                 tint = if (unlocked) GazeTokens.Success else GazeTokens.InkMuted,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(
                 text = name,
-                fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightSemiBold,
                 color = if (unlocked) GazeTokens.InkPrimary else GazeTokens.InkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = desc,
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightRegular,
                 color = GazeTokens.InkSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (unlocked && unlockedDate != null) {
                 Text(
@@ -460,6 +501,8 @@ private fun AchievementCard(
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightMedium,
                     color = GazeTokens.SuccessStrong,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

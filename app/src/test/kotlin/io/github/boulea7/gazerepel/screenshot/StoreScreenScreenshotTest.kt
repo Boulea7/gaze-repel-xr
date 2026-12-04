@@ -116,6 +116,13 @@ class StoreScreenScreenshotTest {
         captureStorePng("real-hall-achievements-zh.png") { HallCaptureHost(LocaleTag.ZH) }
     }
 
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.HALL_QUALIFIERS, application = Application::class)
+    fun realHallAchievementsEnglish() {
+        StoreScreenFixtures.hallSample(HallTab.ACHIEVEMENTS, Difficulty.NORMAL, LocaleTag.EN)
+        captureStorePng("real-hall-achievements-en.png") { HallCaptureHost(LocaleTag.EN) }
+    }
+
     private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
         val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
         dir.mkdirs()

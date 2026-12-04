@@ -63,7 +63,7 @@ system Python on this machine; use `uv`'s ephemeral environment or the shared
 asset venv that already has Pillow:
 
 ```sh
-# After any UI change, re-render the seven JVM screens first (the first
+# After any UI change, re-render the real JVM screens first (the first
 # resolution needs the network once; afterwards add --offline):
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
@@ -180,8 +180,8 @@ JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --no-daemon :app:recordStoreScreens
 
-# Equivalent offline verification of the whole module (also runs the 7
-# screenshot tests; their PNGs land under app/build/store-screens/):
+# Equivalent offline verification of the whole module (also runs all screenshot
+# tests; their PNGs land under app/build/store-screens/):
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest
@@ -201,7 +201,10 @@ the independent Hall window is `960x720 dp` (`Main.kt`
 | `store/screens/real-game-playing-en.png` | 2240×1360 | Same deterministic scene in English (`Combo ×5`, `In the Groove +100`, `Target: Monday Meeting Blob 68%`) with the ultimate meter full: the strong clay `REPEL!` ready CTA and the `Ultimate ready · tap or press E` capsule state |
 | `store/screens/real-settlement-zh.png` | 2240×1360 | Settlement card over the dimmed stage: 时间到 + 新纪录 badges, `精神状态良好` title, score 2860, 3×2 stats (14 repelled / max combo 10 / 10 perfect / 2 missed / 75 s / 0 ultimates) and the four fixed actions |
 | `store/screens/real-hall-leaderboard-zh.png` | 1920×1440 | Hall window, 排行榜 tab on 标准: seven seeded Normal rows with real titles/scores/dates, macaron-colored rank badges (gold/blue/pink for ranks 1–3), column headers and lifetime totals (13 rounds / 99 repels / 1 ultimate / 0 shares) |
-| `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: the 12-definition grid with the tuned 7/12 unlocked mix (soft-green icon tiles with check + unlock date) and soft-grey locked tiles |
+| `store/screens/real-hall-achievements-zh.png` | 1920×1440 | Hall window, 成就墙 tab: all 12 achievement cards in a compact **3×4 grid that fits the 960×720dp viewport in one screen** (10dp gaps, 44dp icon tiles, 15sp name/desc with 1–2 line ellipsis); the tuned 7/12 unlocked mix shows soft-green check tiles with unlock dates (including 完美蓄力 / 大招初体验 / 三档通关 / 精神状态良好 in the last row) and soft-grey locked tiles; the four TotalTiles (13/99/1/0) stay fully visible with no scroll fade |
+| `store/screens/real-hall-achievements-en.png` | 1920×1440 | Same 3×4 achievement wall in full English (`Leaderboard & Achievement Wall`, `7 / 12 unlocked`, `Awards`); two-line descriptions such as `Finish a TIME_UP round on Easy, Normal and Hard` stay complete |
+| `store/screens/real-share-card-challenge-zh.png` | 1080×1350 | The `ShareCardRenderer` bitmap for a seed=20261204 hero round (score 2860, 新纪录, title 精神状态良好): the new challenge-code line `挑战码 GR-JBGW-WXKQ` (28sp muted label + 46sp bold accent code) sits between the meta line and the shifted stats panel; panel/blob row/footer were re-laid-out (+48px) so nothing overlaps or clips |
+| `store/screens/real-challenge-dialog-zh.png` | 2240×1360 | The real `ChallengeCodeDialog` Compose tree on the main 1120×680dp frame: `输入挑战码` title, GlassInput field with the `例如 GR-7K2P-9XQM` placeholder, 粘贴 / 关闭 glass buttons and the enabled-state `开始同种子挑战` primary CTA (the shot has an empty field, so the CTA renders its disabled state) over the warm Paper-backed scrim |
 
 These JVM renders need no headset and no adb; they are reproducible on any
 machine with the JDK 21 / Android SDK environment above. `tools/make_poster.py`
