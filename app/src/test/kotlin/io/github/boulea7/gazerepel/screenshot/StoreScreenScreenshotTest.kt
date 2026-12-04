@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.Difficulty
+import io.github.boulea7.gazerepel.core.FontScale
 import io.github.boulea7.gazerepel.core.LocaleTag
 import io.github.boulea7.gazerepel.i18n.GazeStrings
 import io.github.boulea7.gazerepel.state.HallTab
@@ -85,6 +86,28 @@ class StoreScreenScreenshotTest {
         // today's date and the persisted best score.
         StoreScreenFixtures.dailyHomeSample(LocaleTag.ZH)
         captureStorePng("real-home-daily-zh.png") { HomeCaptureHost(LocaleTag.ZH) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realHomeExtraLargeChinese() {
+        // ITEM 2 / U07 resilience frame: the EXTRA_LARGE font tier (1.32x)
+        // must keep every card label legible via the two-line sublines and the
+        // two-line fallback strip; the panel Column scrolls for the overflow.
+        StoreScreenFixtures.configureSharedSettings(LocaleTag.ZH, FontScale.EXTRA_LARGE)
+        captureStorePng("real-home-xl-zh.png") { HomeCaptureHost(LocaleTag.ZH) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun homeCapsuleOverlayChinese() {
+        // ITEM 2 / I04 + U10 regression frame: the real HOME bottom capsule
+        // (status dot + ready line + language toggle only — the duplicate
+        // settings capsule button was removed) composited over the HOME panel
+        // with the same BottomCenter + 14dp slot GameCaptureHost uses, so the
+        // 96dp scroll-tail reserve and any overlap can be eyeballed.
+        StoreScreenFixtures.emptyHomeState(LocaleTag.ZH)
+        captureStorePng("real-home-capsule-overlay-zh.png") { HomeCapsuleOverlayHost(LocaleTag.ZH) }
     }
 
     @Test
@@ -221,7 +244,8 @@ class StoreScreenScreenshotTest {
         // a bottom overlay inside this same frame stacked it on the How-to cards
         // and let the ~80% GlassPill fill ghost their icons, so the home store
         // frames render the panel content alone. The capsule's playing branch
-        // is still rendered by GameCaptureHost.
+        // is still rendered by GameCaptureHost; the HOME overlay relationship
+        // is covered separately by HomeCapsuleOverlayHost.
         Box(modifier = Modifier.fillMaxSize().background(GazeTokens.Paper)) {
             HomeScreenContent(
                 copy = copy,
@@ -230,6 +254,36 @@ class StoreScreenScreenshotTest {
                 onOpenSettings = { },
                 onSelectDifficulty = { },
             )
+        }
+    }
+
+    @Composable
+    private fun HomeCapsuleOverlayHost(locale: LocaleTag) {
+        val copy = GazeStrings.forLocale(locale)
+        Box(modifier = Modifier.fillMaxSize().background(GazeTokens.Paper)) {
+            HomeScreenContent(
+                copy = copy,
+                onStart = { },
+                onOpenHall = { },
+                onOpenSettings = { },
+                onSelectDifficulty = { },
+            )
+            // Exact overlay slot pattern from GameCaptureHost (BottomCenter +
+            // 14dp bottom padding); hud=null selects the HOME capsule branch.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
+            ) {
+                GazeBottomCapsuleContent(
+                    copy = copy,
+                    fontMultiplier = 1f,
+                    opaque = false,
+                    hud = null,
+                    onToggleLocale = { },
+                    onOpenSettings = { },
+                )
+            }
         }
     }
 

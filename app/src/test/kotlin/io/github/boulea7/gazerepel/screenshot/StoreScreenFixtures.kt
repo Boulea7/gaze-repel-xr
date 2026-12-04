@@ -63,12 +63,15 @@ object StoreScreenFixtures {
     private val zone: ZoneId = ZoneId.systemDefault()
 
     /** Pushes the deterministic screenshot settings (glass on, reduced motion). */
-    fun configureSharedSettings(locale: LocaleTag) {
+    fun configureSharedSettings(
+        locale: LocaleTag,
+        fontScale: io.github.boulea7.gazerepel.core.FontScale = io.github.boulea7.gazerepel.core.FontScale.STANDARD,
+    ) {
         GameApp.shared.updateSettings {
             Settings(
                 locale = locale,
                 reduceTransparency = false,
-                fontScale = io.github.boulea7.gazerepel.core.FontScale.STANDARD,
+                fontScale = fontScale,
                 reducedMotion = true,
                 soundEnabled = false,
                 hapticsEnabled = false,

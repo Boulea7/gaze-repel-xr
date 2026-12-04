@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -28,11 +30,11 @@ import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
-import com.pico.spatial.ui.design.icons.filled.Controller
 import com.pico.spatial.ui.design.icons.filled.Hand
-import com.pico.spatial.ui.design.icons.filled.Keyboard
 import com.pico.spatial.ui.design.icons.filled.Grid
 import com.pico.spatial.ui.design.icons.filled.Gear
+import com.pico.spatial.ui.design.icons.outlined.Eye
+import com.pico.spatial.ui.design.icons.outlined.EyeSlash
 import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.DailyChallenge
 import io.github.boulea7.gazerepel.core.Difficulty
@@ -44,6 +46,7 @@ import io.github.boulea7.gazerepel.tokens.gazeGlassSurface
 import io.github.boulea7.gazerepel.tokens.scaledBy
 import io.github.boulea7.gazerepel.ui.components.GazeGlassButton
 import io.github.boulea7.gazerepel.ui.components.GazeHairline
+import io.github.boulea7.gazerepel.ui.components.GazeIcons
 import io.github.boulea7.gazerepel.ui.components.GazePrimaryButton
 import io.github.boulea7.gazerepel.ui.components.GazeSegmented
 import io.github.boulea7.gazerepel.ui.game.drawBlobMark
@@ -139,12 +142,14 @@ internal fun HomeScreenContent(
                 opaque = opaque,
                 elevation = 6.dp,
             )
-            .padding(horizontal = GazeTokens.WindowPadding, vertical = 16.dp)
+            .padding(horizontal = GazeTokens.WindowPadding, vertical = 10.dp)
             .verticalScroll(rememberScrollState()),
-        // Compact 10dp rhythm so the whole first screen (brand through the
-        // three How-to hints + controller fallback, including the daily and
-        // challenge entry tiles) fits the 680dp panel at fontScale=1.
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        // Compact 6dp rhythm: the Item 2 review added the brand eyebrow, the
+        // 36dp How-to icon tiles and the dedicated two-line fallback strip, so
+        // the rhythm was tightened from 10dp to keep the ENTIRE first screen
+        // (brand through the controller-fallback card) inside the 680dp panel
+        // at fontScale=1; the Column still scrolls for the large-font tiers.
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // Brand row with an original blob mark.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -156,6 +161,12 @@ internal fun HomeScreenContent(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = copy.homeEyebrow,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightSemiBold,
+                    color = GazeTokens.AccentStrong,
+                )
                 Text(
                     text = copy.brandWordmark,
                     fontSize = GazeTokens.DisplaySize.scaledBy(fontMultiplier),
@@ -181,7 +192,7 @@ internal fun HomeScreenContent(
         GazeHairline()
 
         // Difficulty selection (persisted as the default difficulty).
-        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapSm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = copy.difficultySection,
                 fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
@@ -204,7 +215,7 @@ internal fun HomeScreenContent(
         }
 
         // Primary + secondary actions.
-        Column(verticalArrangement = Arrangement.spacedBy(GazeTokens.GapSm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GazePrimaryButton(
                 text = copy.startButton,
                 onClick = onStart,
@@ -261,10 +272,10 @@ internal fun HomeScreenContent(
 
         GazeHairline()
 
-        // How-to / multi-input equivalence. The three hints are compact
-        // horizontal icon + single-line rows so the whole section stays inside
-        // the 680dp panel at the standard font scale.
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // How-to / multi-input equivalence. The three hints use semantically
+        // matched glyphs (eye = gaze charge, hand = pinch, bolt = combo ult)
+        // inside a soft terracotta tile so the icon weight matches the text.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = copy.howToTitle,
                 fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
@@ -276,35 +287,62 @@ internal fun HomeScreenContent(
                 horizontalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
             ) {
                 HowToHint(
-                    icon = PicoIcons.Filled.Hand,
+                    icon = PicoIcons.Outlined.Eye,
                     text = copy.howToGaze,
                     fontMultiplier = fontMultiplier,
                     opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
                 HowToHint(
-                    icon = PicoIcons.Filled.Controller,
+                    icon = PicoIcons.Filled.Hand,
                     text = copy.howToPinch,
                     fontMultiplier = fontMultiplier,
                     opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
                 HowToHint(
-                    icon = PicoIcons.Filled.Keyboard,
+                    icon = GazeIcons.Bolt,
                     text = copy.howToCombo,
                     fontMultiplier = fontMultiplier,
                     opaque = opaque,
                     modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                text = copy.controllerFallbackHint,
-                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
-                fontWeight = GazeTokens.WeightMedium,
-                color = GazeTokens.SuccessStrong,
-                maxLines = 1,
-            )
+            // No-eye-tracking fallback (U03): a dedicated success-tinted glass
+            // strip with an EyeSlash glyph and up to two lines at large font.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .gazeGlassSurface(
+                        shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                        fill = GazeTokens.GlassCard,
+                        opaque = opaque,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = PicoIcons.Outlined.EyeSlash,
+                    contentDescription = null,
+                    tint = GazeTokens.SuccessStrong,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = copy.controllerFallbackHint,
+                    modifier = Modifier.weight(1f),
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightMedium,
+                    color = GazeTokens.SuccessStrong,
+                    maxLines = 2,
+                )
+            }
         }
+
+        // Scroll tail reserve for the separate bottom status Augment capsule
+        // (HOME branch): when the column is scrolled to its end the last hint
+        // strip can clear the floating capsule instead of hiding behind it.
+        Spacer(modifier = Modifier.height(96.dp))
     }
 
         if (showChallenge) {
@@ -381,7 +419,7 @@ private fun DailyEntryCard(
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightRegular,
                 color = GazeTokens.InkMuted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -445,7 +483,7 @@ private fun ChallengeEntryCard(
                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                 fontWeight = GazeTokens.WeightRegular,
                 color = GazeTokens.InkMuted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -477,19 +515,30 @@ private fun HowToHint(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = GazeTokens.Accent,
-            modifier = Modifier.size(26.dp),
-        )
+        // 36dp soft-terracotta tile with a 20dp strong-accent glyph: the old
+        // bare 26dp clay icon carried too much visual weight and mismatched the
+        // semantic step icons (U01 / glass P07).
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(GazeTokens.RadiusIcon))
+                .background(GazeTokens.AccentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = GazeTokens.AccentStrong,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Text(
             text = text,
             modifier = Modifier.weight(1f),
             fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightMedium,
             color = GazeTokens.InkSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

@@ -209,13 +209,12 @@ internal fun GazeBottomCapsuleContent(
                 fontMultiplier = fontMultiplier,
                 onClick = onToggleLocale,
             )
-            CapsuleButton(
-                text = copy.settingsButton,
-                container = if (opaque) androidx.compose.ui.graphics.Color.White else GazeTokens.GlassCardHover,
-                content = GazeTokens.InkPrimary,
-                fontMultiplier = fontMultiplier,
-                onClick = onOpenSettings,
-            )
+            // U10/U3②: the HOME capsule no longer duplicates the Settings entry —
+            // the main HOME panel has its own full-width「设置」glass button.
+            // [onOpenSettings] is retained on this content composable so the two
+            // call sites (GazeBottomAugment and the JVM screenshot hosts) keep
+            // their wiring; the HOME branch simply does not render a second
+            // settings control.
         } else if (hud.phase == GamePhase.SETTLED) {
             Text(
                 text = copy.settlementTitle,
