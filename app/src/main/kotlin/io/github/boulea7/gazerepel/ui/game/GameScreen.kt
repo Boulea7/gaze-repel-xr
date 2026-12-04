@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import io.github.boulea7.gazerepel.core.BlobState
 import io.github.boulea7.gazerepel.core.BlobType
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.GameEvent
 import io.github.boulea7.gazerepel.core.GamePhase
@@ -271,6 +272,7 @@ fun GameScreen(
                 copy = copy,
                 fontMultiplier = fontMultiplier,
                 shareBusy = app.shareBusy,
+                challengeCode = ChallengeCode.codeFor(recorded.result),
                 onSaveShare = {
                     scope.launch {
                         val outcome = withContext(Dispatchers.IO) {

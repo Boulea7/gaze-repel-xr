@@ -17,12 +17,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Icon
@@ -32,6 +39,7 @@ import com.pico.spatial.ui.design.icons.filled.Grid
 import com.pico.spatial.ui.design.icons.filled.Image
 import com.pico.spatial.ui.design.icons.outlined.CheckCircle
 import com.pico.spatial.ui.design.icons.outlined.PlayerPlay
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.GameDates
 import io.github.boulea7.gazerepel.core.RecordedRound
 import io.github.boulea7.gazerepel.i18n.GazeCopy
@@ -43,6 +51,7 @@ import io.github.boulea7.gazerepel.tokens.scaledBy
 import io.github.boulea7.gazerepel.ui.components.GazeGlassButton
 import io.github.boulea7.gazerepel.ui.components.GazeHairline
 import io.github.boulea7.gazerepel.ui.components.GazePrimaryButton
+import kotlinx.coroutines.delay
 
 /**
  * Settlement glass card (SPEC §4.3 step 12): title meme, full stats grid,
@@ -64,6 +73,7 @@ fun SettlementCard(
     onReplay: () -> Unit,
     onViewHall: () -> Unit,
     onHome: () -> Unit,
+    challengeCode: String? = null,
 ) {
     val result = recorded.result
     val stats = result.stats
@@ -150,6 +160,74 @@ fun SettlementCard(
                                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                                 fontWeight = GazeTokens.WeightMedium,
                                 color = GazeTokens.InkMuted,
+                            )
+                        }
+                    }
+
+                    // Challenge-code strip (candidate #1): the code encodes this
+                    // round's deterministic seed; a friend types it on HOME to
+                    // face the exact same waves. Copy button writes the code to
+                    // the system clipboard and flips to a copied confirmation.
+                    if (challengeCode != null) {
+                        val clipboard = LocalClipboardManager.current
+                        var copied by remember { mutableStateOf(false) }
+                        LaunchedEffect(copied) {
+                            if (copied) {
+                                delay(1600)
+                                copied = false
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .gazeGlassSurface(
+                                    shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                                    fill = GazeTokens.GlassCard,
+                                    opaque = opaque,
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(GazeTokens.RadiusIcon))
+                                    .background(GazeTokens.AccentSoft),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = ChallengeCode.PREFIX,
+                                    fontSize = GazeTokens.MetaSize,
+                                    fontWeight = GazeTokens.WeightBold,
+                                    color = GazeTokens.AccentStrong,
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = copy.challengeCodeLabel,
+                                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                                    fontWeight = GazeTokens.WeightMedium,
+                                    color = GazeTokens.InkMuted,
+                                )
+                                Text(
+                                    text = challengeCode,
+                                    fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                                    fontWeight = GazeTokens.WeightBold,
+                                    color = GazeTokens.AccentStrong,
+                                    letterSpacing = 0.08.sp,
+                                )
+                            }
+                            GazeGlassButton(
+                                text = if (copied) copy.challengeCopied else copy.challengeCopyButton,
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(challengeCode))
+                                    copied = true
+                                },
+                                fontMultiplier = fontMultiplier,
                             )
                         }
                     }

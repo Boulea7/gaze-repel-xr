@@ -515,6 +515,7 @@ class GameEngine(
             stats = stats,
             titleId = title.id,
             achievedAtEpochMs = epochClock(),
+            seed = seed,
         )
         settledResult = result
         pendingEvents += GameEvent.RoundSettled(result)

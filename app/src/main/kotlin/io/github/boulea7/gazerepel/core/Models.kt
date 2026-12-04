@@ -171,6 +171,13 @@ data class RoundResult(
     /** Title id from [TitleEvaluator]; always non-blank. */
     val titleId: String,
     val achievedAtEpochMs: Long,
+    /**
+     * Deterministic wave seed of the round (see [WaveDirector] and
+     * [ChallengeCode]); defaults to 0 for hand-built test fixtures. The share
+     * card / settlement challenge code encodes this so a friend can replay the
+     * exact same waves.
+     */
+    val seed: Long = 0L,
 )
 
 /** One leaderboard row (SPEC §7). */

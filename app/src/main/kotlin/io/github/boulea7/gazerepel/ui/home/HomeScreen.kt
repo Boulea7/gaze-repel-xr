@@ -1,7 +1,10 @@
 package io.github.boulea7.gazerepel.ui.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,8 +15,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,6 +33,7 @@ import com.pico.spatial.ui.design.icons.filled.Hand
 import com.pico.spatial.ui.design.icons.filled.Keyboard
 import com.pico.spatial.ui.design.icons.filled.Grid
 import com.pico.spatial.ui.design.icons.filled.Gear
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.i18n.GazeCopy
 import io.github.boulea7.gazerepel.state.GameApp
@@ -95,7 +104,9 @@ internal fun HomeScreenContent(
     val app = GameApp.shared
     val fontMultiplier = app.settings.fontScale.multiplier
     val opaque = app.settings.reduceTransparency
+    var showChallenge by remember { mutableStateOf(false) }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -202,6 +213,59 @@ internal fun HomeScreenContent(
             }
         }
 
+        // Challenge-code rematch entry (candidate #1): opens the code dialog;
+        // the closed loop is settlement card / 1080x1350 share card code ->
+        // friend enters it -> the same deterministic WaveDirector plan.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .gazeGlassSurface(
+                    shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                    fill = GazeTokens.GlassCard,
+                    opaque = opaque,
+                )
+                .clickable { showChallenge = true }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(GazeTokens.RadiusIcon))
+                    .background(GazeTokens.AccentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = ChallengeCode.PREFIX,
+                    fontSize = GazeTokens.TitleSmSize,
+                    fontWeight = GazeTokens.WeightBold,
+                    color = GazeTokens.AccentStrong,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = copy.challengeEntryTitle,
+                    fontSize = GazeTokens.TitleSmSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightSemiBold,
+                    color = GazeTokens.InkPrimary,
+                )
+                Text(
+                    text = copy.challengeEntryBody,
+                    fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                    fontWeight = GazeTokens.WeightRegular,
+                    color = GazeTokens.InkMuted,
+                    maxLines = 2,
+                )
+            }
+            Text(
+                text = copy.challengeOpenButton,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                fontWeight = GazeTokens.WeightSemiBold,
+                color = GazeTokens.AccentStrong,
+            )
+        }
+
         GazeHairline()
 
         // How-to / multi-input equivalence. The three hints are compact
@@ -246,6 +310,21 @@ internal fun HomeScreenContent(
                 fontWeight = GazeTokens.WeightMedium,
                 color = GazeTokens.SuccessStrong,
                 maxLines = 1,
+            )
+        }
+    }
+
+        if (showChallenge) {
+            ChallengeCodeDialog(
+                copy = copy,
+                fontMultiplier = fontMultiplier,
+                onDismiss = { showChallenge = false },
+                onSubmit = { raw ->
+                    GameApp.shared.startChallenge(raw)?.let {
+                        showChallenge = false
+                        true
+                    } ?: false
+                },
             )
         }
     }

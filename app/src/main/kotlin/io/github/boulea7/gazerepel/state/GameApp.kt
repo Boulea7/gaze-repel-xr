@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.GamePhase
 import io.github.boulea7.gazerepel.core.GameRepository
@@ -159,18 +160,36 @@ class GameApp {
         if (toast?.id == id) toast = null
     }
 
-    /** Starts a fresh round with a deterministic-ish per-round seed. */
-    fun startRound(difficulty: Difficulty = settings.defaultDifficulty) {
+    /**
+     * Starts a fresh round. When [seed] is null (the normal menu / replay /
+     * restart paths) a fresh random seed is drawn via [ChallengeCode.newSeed];
+     * a challenge entry passes the decoded seed so the [WaveDirector] plan is
+     * identical to the challenger's round.
+     */
+    fun startRound(
+        difficulty: Difficulty = settings.defaultDifficulty,
+        seed: Long? = null,
+    ) {
         lastSettlement = null
         lastNewRecord = false
         toast = null
-        val seed = System.nanoTime() xor
-            (difficulty.ordinal.toLong() * 0x9E3779B9L)
+        val roundSeed = seed ?: ChallengeCode.newSeed()
         session = RoundSession(
             difficulty = difficulty,
-            seed = seed,
+            seed = roundSeed,
         )
     }
+
+    /**
+     * Parses a shareable `GR-XXXX-XXXX` challenge code and starts the exact
+     * same-seed round on the code's difficulty. Returns the decoded challenge
+     * (and has already started the session) on success, null for an invalid
+     * code without touching the current session.
+     */
+    fun startChallenge(rawCode: String): ChallengeCode.Challenge? =
+        ChallengeCode.parse(rawCode)?.also { challenge ->
+            startRound(challenge.difficulty, challenge.seed)
+        }
 
     /** Leaves the active round back to HOME (drops the engine). */
     fun exitToHome() {

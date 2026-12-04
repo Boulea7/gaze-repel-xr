@@ -10,6 +10,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import io.github.boulea7.gazerepel.core.BlobType
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.EndReason
 import io.github.boulea7.gazerepel.core.GameDates
 import io.github.boulea7.gazerepel.core.LocaleTag
@@ -141,6 +142,37 @@ object ShareCardRenderer {
         val date = GameDates.formatDate(result.achievedAtEpochMs)
         val metaPaint = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkSecondary.toArgb())
         canvas.drawText("$difficultyName · $ended · $date", 72f, titleY + 58f, metaPaint)
+
+        drawChallengeCode(canvas, result, copy)
+    }
+
+    /**
+     * Challenge-code line (candidate #1): the localized label sits left-aligned
+     * at x=72 on baseline y=612 in 28sp medium muted ink; the canonical
+     * `GR-XXXX-XXXX` code follows 24px after the measured label width in 46sp
+     * bold accent. The stats panel below is shifted down 48px to make room.
+     */
+    private fun drawChallengeCode(
+        canvas: Canvas,
+        result: RoundResult,
+        copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
+    ) {
+        val baselineY = 612f
+        val labelPaint = textPaint(
+            28f,
+            Typeface.create("sans-serif-medium", Typeface.NORMAL),
+            GazeTokens.InkMuted.toArgb(),
+        )
+        canvas.drawText(copy.shareChallengeLabel, 72f, baselineY, labelPaint)
+
+        val codePaint = textPaint(
+            46f,
+            Typeface.create("sans-serif", Typeface.BOLD),
+            GazeTokens.AccentStrong.toArgb(),
+        )
+        val code = ChallengeCode.codeFor(result)
+        val codeX = 72f + labelPaint.measureText(copy.shareChallengeLabel) + 24f
+        canvas.drawText(code, codeX, baselineY, codePaint)
     }
 
     // ------------------------------------------------------------------
@@ -153,7 +185,9 @@ object ShareCardRenderer {
         locale: LocaleTag,
         copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
     ) {
-        val panel = RectF(72f, 588f, WIDTH - 72f, 1096f)
+        // Shifted down 48px from the original 588..1096 layout to clear the
+        // new challenge-code line at baseline y=612.
+        val panel = RectF(72f, 640f, WIDTH - 72f, 1124f)
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ColorArgb(0x66423626)
             setShadowLayer(28f, 0f, 14f, ColorArgb(0x55423626))
@@ -174,24 +208,24 @@ object ShareCardRenderer {
         val s = result.stats
         // Hero score.
         val scoreLabel = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
-        drawTextCentered(canvas, copy.statScore, panel.centerX(), 676f, scoreLabel)
+        drawTextCentered(canvas, copy.statScore, panel.centerX(), 728f, scoreLabel)
         val scorePaint = textPaint(120f, Typeface.create("sans-serif", Typeface.BOLD), GazeTokens.InkPrimary.toArgb())
-        drawTextCentered(canvas, s.score.toString(), panel.centerX(), 800f, scorePaint)
+        drawTextCentered(canvas, s.score.toString(), panel.centerX(), 852f, scorePaint)
 
         // Hairline.
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = GazeTokens.Hairline.toArgb()
             strokeWidth = 2f
         }
-        canvas.drawLine(150f, 846f, WIDTH - 150f, 846f, linePaint)
+        canvas.drawLine(150f, 898f, WIDTH - 150f, 898f, linePaint)
 
         // 3 x 2 grid. Baselines are spaced so the 46sp bold row-1 numbers
         // (cap top ~baseline-33) clear the 26sp row-0 labels' ink bottom
         // (~baseline+6 for CJK / Latin descenders) by ~10px, and the last
-        // label stays inside the panel bottom (1096).
+        // label stays inside the panel bottom (1124).
         val columns = floatArrayOf(252f, 540f, 828f)
-        val rowValueY = floatArrayOf(912f, 1008f)
-        val rowLabelY = floatArrayOf(958f, 1054f)
+        val rowValueY = floatArrayOf(964f, 1060f)
+        val rowLabelY = floatArrayOf(1010f, 1106f)
         val items = listOf(
             s.repelled.toString() to copy.statRepelled,
             s.maxCombo.toString() to copy.statMaxCombo,
@@ -218,16 +252,16 @@ object ShareCardRenderer {
         val types = BlobType.entries
         val centers = floatArrayOf(150f, 345f, 540f, 735f, 930f)
         types.forEachIndexed { i, type ->
-            drawAndroidBlob(canvas, centers[i], 1190f, 68f, type, i * 0.7f)
+            drawAndroidBlob(canvas, centers[i], 1206f, 68f, type, i * 0.7f)
         }
     }
 
     private fun drawFooter(canvas: Canvas, tagline: String, footer: String) {
         val tagPaint = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkSecondary.toArgb())
-        drawTextCentered(canvas, tagline, WIDTH / 2f, 1296f, tagPaint)
+        drawTextCentered(canvas, tagline, WIDTH / 2f, 1302f, tagPaint)
         val footPaint = textPaint(24f, Typeface.create("sans-serif", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
         footPaint.letterSpacing = 0.06f
-        drawTextCentered(canvas, footer, WIDTH / 2f, 1338f, footPaint)
+        drawTextCentered(canvas, footer, WIDTH / 2f, 1342f, footPaint)
     }
 
     // ------------------------------------------------------------------
