@@ -1,9 +1,9 @@
 # 眼神退退退 / Gaze Repel — 产品与技术规格（SPEC v0.1）
 
 - 版本：v0.1 实现基线 · 日期：2026-12-04
-- 仓库：`/Users/ln/Developer/Personal/gaze-repel-xr`（公开；包名 `io.github.boulea7.gazerepel`）
+- 仓库：<https://github.com/Boulea7/gaze-repel-xr>（公开 GitHub 仓库；包名 `io.github.boulea7.gazerepel`）
 - 平台：PICO Space Pro / PICO OS 6；PICO Spatial SDK BOM 6.3.4 + Spatial Compose（Kotlin 2.1.20，minSdk 32 / compileSdk 35 / targetSdk 35，仅 arm64-v8a）
-- API 用法以只读参考 `/Users/ln/Developer/Personal/wordspace-xr/docs/dev/SPATIAL_API_NOTES.md` 中已编译验证的结论为准；素材只取自 `/Users/ln/Developer/Personal/pico-asset-library` 的 CC0 文件。
+- API 用法以只读参考 `~/Developer/Personal/wordspace-xr/docs/dev/SPATIAL_API_NOTES.md` 中已编译验证的结论为准；素材只取自 `~/Developer/Personal/pico-asset-library` 的 CC0 文件。
 
 ## 1. 一句话
 
@@ -131,7 +131,7 @@ data class Settings(val locale: LocaleTag, val reduceTransparency: Boolean,
 
 ## 8. 音频与触觉
 
-**音频（仅 CC0，复制时登记 `ASSET_CREDITS.md`）**：从 `/Users/ln/Developer/Personal/pico-asset-library` 只复制 CC0 文件到 `app/src/main/assets/audio/game/`，CC-BY 组（Packsmithy/Gregor Quendel 等）一律不用。候选：
+**音频（仅 CC0，复制时登记 `ASSET_CREDITS.md`）**：从 `~/Developer/Personal/pico-asset-library` 只复制 CC0 文件到 `app/src/main/assets/audio/game/`，CC-BY 组（Packsmithy/Gregor Quendel 等）一律不用。候选：
 
 | 用途 | 候选文件（库内相对路径） | 许可 / 作者 |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ data class Settings(val locale: LocaleTag, val reduceTransparency: Boolean,
 
 ## 9. 视觉与设计语言
 
-- 沿用 `tokens/SpatialTokens.kt` 与 `/Users/ln/Developer/Personal/pico-design-lab/glass/v1/compose/GlassTokens.kt` 的白色液态玻璃语言：高基线暖白填充（窗 `0xF8FFFFFF` 等）、左上柔光 + 右下冷反弹的 `FaceLight`、1dp 白→透明渐变反光边（`EdgeLight/RimLight`）、暖色轻影；同心圆角 32（窗）/22（面板）/16（控件）/999（胶囊）。**全仓禁止黑色或深灰实色描边**，分隔线只用低透明暖灰发丝线；验收以 grep + 逐屏目检。
+- 沿用 `tokens/SpatialTokens.kt` 与 `~/Developer/Personal/pico-design-lab/glass/v1/compose/GlassTokens.kt` 的白色液态玻璃语言：高基线暖白填充（窗 `0xF8FFFFFF` 等）、左上柔光 + 右下冷反弹的 `FaceLight`、1dp 白→透明渐变反光边（`EdgeLight/RimLight`）、暖色轻影；同心圆角 32（窗）/22（面板）/16（控件）/999（胶囊）。**全仓禁止黑色或深灰实色描边**，分隔线只用低透明暖灰发丝线；验收以 grep + 逐屏目检。
 - 团子马卡龙色板（填充 / 同色系深色五官，五官不用黑/深灰）：加班团子 薰衣草紫 `#C9B8F0` / `#5E548E`（抱公文包、黑眼圈）；未读消息团子 薄荷绿 `#B8E6D0` / `#2F6B57`（聊天气泡 + 三点）；催更团子 蜜桃粉 `#F7C6D0` / `#B05A4E`（笔与稿纸）；闹钟团子 奶油黄 `#F7E3A1` / `#9A6B1F`（双铃闹钟）；周一例会团子 天空蓝 `#BBD9F5` / `#3F6480`（日历）。
 - 形象全部为 Compose Canvas 原创扁平绘制（圆胖身体、简单表情、主题小物、轻微挤压/摇摆），不使用任何现有 IP；**禁止 emoji 作为图标或角色**；功能图标用 `PicoIcons` 矢量（注意需逐图标 import，且无 Close/X 图标，关闭用文字按钮或自绘矢量）或自绘 Canvas 矢量。
 - 排版沿用空间尺度：正文 ≥17sp Medium、元信息 ≥15sp；大字号档倍率 1.0 / 1.16 / 1.32；所有可点区域经 `Modifier.spatialHitTarget()` 保证 ≥60dp；相邻控件间距 ≥16dp，破坏性操作间距 ≥24dp；窗口 padding 24dp。
@@ -176,7 +176,7 @@ data class Settings(val locale: LocaleTag, val reduceTransparency: Boolean,
 - 仓库公开：代码、文案、`vibelab.yaml`、`store/` 物料、分享卡中不得出现真实姓名、手机号、邮箱（git 提交身份沿用 `Boulea7` + `145515129+Boulea7@users.noreply.github.com`）、设备序列号、内网 IP/主机名。
 - 每个复制的第三方素材在 `ASSET_CREDITS.md` 登记来源 URL、作者、许可与用途；仅复制 CC0 文件。
 - 提交前如实填写 `vibelab.yaml`：`app.name="眼神退退退"`（或「眼神退退退 Gaze Repel」，≤50 字符）、`category: game`、slogan/description 按 VIBELAB_RULES §5 长度与 Markdown 白名单并保留 Space Program 参赛前缀口径；`build.features` 只勾选真机已验证且有降级路径的能力（首版至少 `controller_support`；`eye_tracking` 真机验证注视链路后加；`hand_tracking` 仅在双手大招验证后加）；`ai_tool/ai_model` 按真实工具链填写；`repo_url` 改为真实仓库地址。
-- 工作纪律：只改 `/Users/ln/Developer/Personal/gaze-repel-xr`；不 `git push`；不对头显执行任何 adb 写操作（用户正在使用），真机安装/验收由用户执行；提交信息用英文 conventional commits。
+- 工作纪律：只改本仓库；不 `git push`；不对头显执行任何 adb 写操作（用户正在使用），真机安装/验收由用户执行；提交信息用英文 conventional commits。
 
 ## 13. 明确不做（首版范围外）
 

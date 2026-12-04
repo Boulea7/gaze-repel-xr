@@ -7,7 +7,7 @@ Gaze Repel（眼神退退退）是完全离线的本地应用：不打包任何�
 Compose / Canvas 绘制，不使用任何现有 IP，不使用 emoji 作为图标或角色。
 
 - 许可文本：<https://creativecommons.org/publicdomain/zero/1.0/legalcode>
-- 素材库总目录与许可核验：`/Users/ln/Developer/Personal/pico-asset-library/CATALOG.md`
+- 素材库总目录与许可核验：`~/Developer/Personal/pico-asset-library/CATALOG.md`
 - 本应用内音频目录：`app/src/main/assets/audio/game/`
 
 ## 音频（全部 CC0-1.0）
