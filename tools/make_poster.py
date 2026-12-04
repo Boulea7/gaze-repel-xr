@@ -389,7 +389,7 @@ DETAIL_3_EN = "Home: three difficulties and a three-step how-to"
 DETAIL_4_ZH = "排行榜 · 三难度榜单与累计统计"
 DETAIL_4_EN = "Leaderboard: per-difficulty ranks and lifetime totals"
 DETAIL_4_BULLETS = [
-    "轻松 / 标准 / 挑战三档独立 Top10",
+    "轻松 / 标准 / 硬核三档独立 Top10",
     "称号、分数、击退、连击与日期完整记录",
     "金银粉名次徽标，成绩保存在本地",
     "总局数、累计击退、大招与分享统计",

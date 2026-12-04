@@ -8,7 +8,7 @@
 
 ## 玩法与输入
 
-- **三档难度**：轻松 60s（每波 3–4 只）、标准 75s（4–5 只）、挑战 90s（5–7 只，含快速小只）；波次间隔与行程经过重叠调优，可出现「满屏」时刻触发大招红点提示。
+- **三档难度**：轻松 60s（每波 3–4 只）、标准 75s（4–5 只）、硬核 90s（5–7 只，含快速小只）；波次间隔与行程经过重叠调优，可出现「满屏」时刻触发大招红点提示。
 - **三条等价输入路径**：
   1. 眼动注视 + 捏合（Spatial Compose hover/click 命中层，120ms 锁定防抖 + 600ms 满蓄 + 180ms 衰减）；
   2. 手柄射线指向 + 扳机（无眼动时完整兜底）；
@@ -66,7 +66,7 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 python3 -I tools/test_vibelab_check.py
 ```
 
-JVM 单测当前 **148 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性，以及按钮 WCAG 对比（`ButtonColorContrastTest`）与中英引导文案键值/禁用词守卫（`GazeCopyStringsTest`）；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`，含 `real-home-xl-zh` 大字号与 `real-home-capsule-overlay-zh` 胶囊叠帧回归）。
+JVM 单测当前 **153 个用例 0 失败**，覆盖纯 Kotlin 领域核心与音频数学：引擎状态机、锁定/蓄力/衰减、连击/里程碑、大招（含空场 no-op）、波次重叠与满屏阈值守卫、JSON 往返与坏档隔离、仓库成就规则、称号评估、日期边界、挑战码校验和/容错、每日日期种子固定向量与同日期同波计划、等功率声像锚点/夹紧/单调性，以及按钮 WCAG 对比（`ButtonColorContrastTest`）与中英引导文案键值/禁用词守卫（`GazeCopyStringsTest`）；另有 Robolectric + Roborazzi 的真实 Compose 截图测试（`app/src/test/.../screenshot/`，含 `real-home-xl-zh` 大字号与 `real-home-capsule-overlay-zh` 胶囊叠帧回归）。
 
 **30 分钟稳定性浸泡**：`app/src/test/.../state/SoakSimulationTest.kt` 用固定种子与虚拟时钟驱动至少 45 模拟分钟（约每秒一个种子化操作，含三难度/每日/挑战码开局、暂停、中英切换、持久化往返），逐 tick 断言状态机不变量与全部命名上限（存活团子 ≤ 难度 `maxOnScreen`、排行榜 Top10/难度与全局 100、成就 12、称号 8、粒子 120/冲击波 8 等），并对账累计计数不回绕；整个战役墙钟 < 20 s。配套的头显 30 分钟真机浸泡协议（每 5 分钟检查项、卡顿/音频/输入/热/内存观察、所有者可选 `adb dumpsys` 命令、风险→代码位置映射表与结果回填表）见 [docs/SOAK_CHECKLIST.md](docs/SOAK_CHECKLIST.md)；JVM 仿真不能替代 PICO Space Pro 真机验收。
 
