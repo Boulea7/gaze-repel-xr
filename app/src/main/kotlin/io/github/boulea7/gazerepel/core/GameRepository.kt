@@ -165,6 +165,17 @@ class GameRepository(
     }
 
     /**
+     * Marks the first-round gaze coach as finished/dismissed and persists the
+     * profile (load-copy-save, same pattern as [recordShareSaved]). The coach
+     * then never shows again for this data directory.
+     */
+    fun markCoachCompleted(): Profile {
+        val updated = loadProfile().copy(coachCompleted = true)
+        profileStore.save(updated)
+        return updated
+    }
+
+    /**
      * Computes newly satisfied achievements against [profile], stamps their
      * unlock time with [clock], and returns the stamped profile plus defs.
      */

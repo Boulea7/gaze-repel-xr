@@ -220,6 +220,12 @@ data class Profile(
     val achievements: Map<String, Long> = emptyMap(),
     /** Title ids ever earned, in first-seen order. */
     val titlesSeen: List<String> = emptyList(),
+    /**
+     * Whether the first-round gaze coach (CoachGuide) has been completed or
+     * dismissed; old profile.json files without the field decode as false so
+     * existing players see the coach once.
+     */
+    val coachCompleted: Boolean = false,
 ) {
     companion object {
         fun empty(): Profile = Profile()

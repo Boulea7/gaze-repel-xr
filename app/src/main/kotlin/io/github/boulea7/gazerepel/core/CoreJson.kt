@@ -92,6 +92,7 @@ object CoreJson {
             .put("totals", totalsJson)
             .put("achievements", achievements)
             .put("titlesSeen", titles)
+            .put("coachCompleted", profile.coachCompleted)
             .toString()
     }
 
@@ -127,6 +128,7 @@ object CoreJson {
             ),
             achievements = achievements,
             titlesSeen = titles,
+            coachCompleted = root.optBoolean("coachCompleted", false),
         )
     }
 

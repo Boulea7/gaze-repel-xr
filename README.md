@@ -12,6 +12,7 @@
   2. 手柄射线指向 + 扳机（无眼动时完整兜底）；
   3. 键盘 / `adb input`：方向键或 Tab 循环目标，Space/Enter 击退，E/F 大招，Esc 走返回层级。
 - **挑战码同种子约战**：每局种子驱动确定性 `WaveDirector`；结算卡新增挑战码条（一键复制），1080×1350 分享图在称号下方印出同一码。主菜单「挑战码约战」弹窗输入 `GR-XXXX-XXXX`（解析容错大小写、空格、连字符与 `GR` 前缀，字母表去除易混 I/O/0/1，校验和或难度非法一律提示重试），即按原难度与种子复现逐字段相同的波次计划；编解码为纯 Kotlin（`core/ChallengeCode.kt`），无网络、无新权限。
+- **首局上下文凝视教练**：首次游玩时由真实 `GameEvent` 驱动三态气泡——`TargetLocked` 提示「盯住团子」、`ChargeFull` 提示「蓄力已满，现在捏合」、首次 `BlobRepelled`/大招击退进入成功总结；状态机为纯 Kotlin `core/CoachGuide`（11 个 JUnit 用例），玩家点「知道了」或成功态 2.2s 自动结束后写入 `profile.json` 的 `coachCompleted`（旧存档缺字段按 false 处理），之后永久不再出现；暂停/结算时气泡隐藏且状态保留，三态均有 Roborazzi JVM 截图佐证。
 - **返回层级**：设置 Subwindow → Hall 独立窗口 → 暂停/继续/倒计时或结算→主菜单 → 退出 Activity；Android 13+ `OnBackInvokedCallback` 覆盖手柄 Y/B 与系统返回。
 - **无障碍**：默认简体中文、可切 English 并持久化；标准/大/特大三档字号（空间元信息 ≥15sp）；降低透明度、减弱动态、音效/音量/触觉开关；所有可点区域 ≥60dp；无黑色/深灰实色描边；不使用 emoji 作为图标。
 

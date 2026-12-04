@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import io.github.boulea7.gazerepel.core.BlobState
 import io.github.boulea7.gazerepel.core.BlobType
 import io.github.boulea7.gazerepel.core.ChallengeCode
+import io.github.boulea7.gazerepel.core.CoachGuide
+import io.github.boulea7.gazerepel.core.CoachStage
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.GameEvent
 import io.github.boulea7.gazerepel.core.GamePhase
@@ -90,6 +92,22 @@ fun GameScreen(
     var stageSize by remember(engine) { mutableStateOf(Size.Zero) }
     var frameTick by remember(engine) { mutableLongStateOf(0L) }
 
+    // First-round contextual gaze coach (candidate #3). The guide is tied to the
+    // engine/round: a restart creates a fresh guide, but the persisted
+    // Profile.coachCompleted flag suppresses it for returning players.
+    val coachGuide = remember(engine) { CoachGuide() }
+    var coachStage by remember(engine) { mutableStateOf(CoachStage.HIDDEN) }
+
+    // The SUCCESS beat auto-completes after 2.2s and is persisted off the main
+    // thread; the dismiss button completes immediately via the overlay callback.
+    LaunchedEffect(coachStage) {
+        if (coachStage == CoachStage.SUCCESS) {
+            delay(2200)
+            coachStage = coachGuide.finishSuccess()
+            withContext(Dispatchers.IO) { app.completeCoachGuide() }
+        }
+    }
+
     // Register the game-layer back handler (settings layer is handled by GameApp first).
     DisposableEffect(engine) {
         val handler: () -> Boolean = {
@@ -145,6 +163,8 @@ fun GameScreen(
                     feedback = feedback,
                     scope = scope,
                     copy = copyState.value,
+                    coachGuide = coachGuide,
+                    onCoachStageChanged = { coachStage = it },
                     onRoundSettled = { result ->
                         feedback.settle()
                         // Disk persistence runs off the frame/main thread and is
@@ -237,6 +257,35 @@ fun GameScreen(
         if (session.hud.phase == GamePhase.COUNTDOWN) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CountdownOverlay(second = session.hud.countdownSecond, copy = copy, fontMultiplier = fontMultiplier)
+            }
+        }
+
+        // First-round gaze coach bubble (candidate #3). Hidden once the profile
+        // flag is set; only shown while PLAYING so pause / settlement hide it
+        // (the stage state is retained and resumes with the round). Positioned
+        // at bottom=196dp so it clears the 96dp-offset ultimate button and the
+        // separate bottom status capsule.
+        if (!app.profile.coachCompleted &&
+            coachStage != CoachStage.HIDDEN &&
+            session.hud.phase == GamePhase.PLAYING
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                CoachBubble(
+                    stage = coachStage,
+                    copy = copy,
+                    fontMultiplier = fontMultiplier,
+                    opaque = app.settings.reduceTransparency,
+                    onDismiss = {
+                        coachStage = coachGuide.dismiss()
+                        scope.launch {
+                            withContext(Dispatchers.IO) { app.completeCoachGuide() }
+                        }
+                    },
+                    modifier = Modifier.padding(bottom = 196.dp, start = 24.dp, end = 24.dp),
+                )
             }
         }
 
@@ -428,6 +477,8 @@ private fun handleGameEvents(
     feedback: GameFeedback,
     scope: kotlinx.coroutines.CoroutineScope,
     copy: GazeCopy,
+    coachGuide: CoachGuide? = null,
+    onCoachStageChanged: (CoachStage) -> Unit = {},
     onRoundSettled: (io.github.boulea7.gazerepel.core.RoundResult) -> Unit,
 ) {
     val engine = session.engine
@@ -440,6 +491,9 @@ private fun handleGameEvents(
     }
 
     for (event in events) {
+        // The coach state machine observes the same event stream before the
+        // feedback/FX when-branch; its stage drives the CoachBubble overlay.
+        coachGuide?.let { onCoachStageChanged(it.onEvent(event)) }
         when (event) {
             is GameEvent.RoundStarted -> fx.showBanner(strings.goBanner)
 

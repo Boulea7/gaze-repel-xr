@@ -244,6 +244,20 @@ class GameApp {
     }
 
     /**
+     * Persists the first-round coach completion (called from the GameScreen
+     * IO coroutine on dismiss / SUCCESS auto-finish). Failure is isolated like
+     * [recordSettlement]: the in-memory coach state still hides the bubble for
+     * this round, and a storage error is surfaced via [dataError].
+     */
+    fun completeCoachGuide() {
+        try {
+            profile = repository.markCoachCompleted()
+        } catch (t: Throwable) {
+            dataError = t.message ?: "storage unavailable"
+        }
+    }
+
+    /**
      * Renders and saves the share card off the main thread (call from an IO
      * dispatcher). Updates the share counter / achievements on success.
      */
