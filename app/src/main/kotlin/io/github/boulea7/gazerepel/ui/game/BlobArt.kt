@@ -268,6 +268,18 @@ fun DrawScope.drawChargeRing(
     }
 }
 
+/**
+ * Color of the locked-target charge percentage in the bottom status capsule.
+ * It is the text-side counterpart of [drawChargeRing]'s arc: while charging the
+ * percentage shares the ring's mid-charge indigo [GazeTokens.Blob.OvertimeInk]
+ * (#5E548E), and at full charge — the same `charge >= 0.99f` threshold the
+ * canvas uses for its `full` ring state (GameCanvas) — it switches to the deep
+ * terracotta [GazeTokens.AccentStrong] (#A84E2E), so number and ring read as
+ * one charge spectrum (glass upgrade point 1 / P05).
+ */
+fun chargePercentColor(charge: Float): Color =
+    if (charge >= 0.99f) GazeTokens.AccentStrong else GazeTokens.Blob.OvertimeInk
+
 /** Small decorative blob mark used by the home brand and state cards. */
 fun DrawScope.drawBlobMark(type: BlobType, center: Offset, radius: Float, clockMs: Long = 0L) {
     drawBlobCharacter(type = type, center = center, r = radius, clockMs = clockMs)

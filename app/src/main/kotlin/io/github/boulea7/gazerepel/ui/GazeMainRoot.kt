@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
@@ -43,6 +44,7 @@ import io.github.boulea7.gazerepel.tokens.scaledBy
 import io.github.boulea7.gazerepel.ui.components.GazeToastHost
 import io.github.boulea7.gazerepel.ui.components.GazeIcons
 import io.github.boulea7.gazerepel.ui.game.GameScreen
+import io.github.boulea7.gazerepel.ui.game.chargePercentColor
 import io.github.boulea7.gazerepel.ui.hall.openGazeHall
 import io.github.boulea7.gazerepel.ui.home.HomeScreen
 import io.github.boulea7.gazerepel.ui.settings.SettingsPanel
@@ -239,15 +241,18 @@ internal fun GazeBottomCapsuleContent(
                 )
                 Text(
                     text = copy.targetLabel(GazeStrings.blobName(lockedType, GameApp.shared.settings.locale)),
+                    modifier = Modifier.weight(1f),
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightSemiBold,
                     color = GazeTokens.InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "${(hud.lockedCharge * 100f).toInt()}%",
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightBold,
-                    color = GazeTokens.AccentStrong,
+                    color = chargePercentColor(hud.lockedCharge),
                 )
             } else {
                 Text(
@@ -274,6 +279,8 @@ internal fun GazeBottomCapsuleContent(
                     fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                     fontWeight = GazeTokens.WeightSemiBold,
                     color = GazeTokens.AccentStrong,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             } else {
                 Text(
