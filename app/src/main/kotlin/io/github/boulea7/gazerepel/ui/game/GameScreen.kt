@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import io.github.boulea7.gazerepel.core.BlobState
-import io.github.boulea7.gazerepel.core.BlobType
 import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.CoachGuide
 import io.github.boulea7.gazerepel.core.CoachStage
@@ -42,7 +41,6 @@ import io.github.boulea7.gazerepel.state.RoundSession
 import io.github.boulea7.gazerepel.spatial.GameFeedback
 import io.github.boulea7.gazerepel.ui.hall.openGazeHall
 import io.github.boulea7.gazerepel.state.HallTab
-import io.github.boulea7.gazerepel.tokens.GazeTokens
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 
 /**
@@ -163,6 +161,10 @@ fun GameScreen(
                     feedback = feedback,
                     scope = scope,
                     copy = copyState.value,
+                    // Read the mutable settings state at batch execution time:
+                    // the LaunchedEffect(engine) coroutine must not capture the
+                    // reduced-motion value from the first composition.
+                    reducedMotion = app.settings.reducedMotion,
                     coachGuide = coachGuide,
                     onCoachStageChanged = { coachStage = it },
                     onRoundSettled = { result ->
@@ -256,7 +258,12 @@ fun GameScreen(
         // Countdown.
         if (session.hud.phase == GamePhase.COUNTDOWN) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CountdownOverlay(second = session.hud.countdownSecond, copy = copy, fontMultiplier = fontMultiplier)
+                CountdownOverlay(
+                    second = session.hud.countdownSecond,
+                    copy = copy,
+                    fontMultiplier = fontMultiplier,
+                    reducedMotion = reducedMotion,
+                )
             }
         }
 
@@ -454,7 +461,12 @@ internal fun GamePlayingContent(
         // Milestone / go banner under the top bar.
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(modifier = Modifier.padding(top = 108.dp)) {
-                MilestoneBannerView(banner = fx.banner, copy = copy, fontMultiplier = fontMultiplier)
+                MilestoneBannerView(
+                    banner = fx.banner,
+                    copy = copy,
+                    fontMultiplier = fontMultiplier,
+                    reducedMotion = reducedMotion,
+                )
             }
         }
 
@@ -510,12 +522,12 @@ private fun handleGameEvents(
     feedback: GameFeedback,
     scope: kotlinx.coroutines.CoroutineScope,
     copy: GazeCopy,
+    reducedMotion: Boolean,
     coachGuide: CoachGuide? = null,
     onCoachStageChanged: (CoachStage) -> Unit = {},
     onRoundSettled: (io.github.boulea7.gazerepel.core.RoundResult) -> Unit,
 ) {
     val engine = session.engine
-    val strings = copy
 
     fun blobCenter(blobId: Long): Offset? {
         if (stageSize == Size.Zero) return null
@@ -540,23 +552,28 @@ private fun handleGameEvents(
 
     for (event in events) {
         // The coach state machine observes the same event stream before the
-        // feedback/FX when-branch; its stage drives the CoachBubble overlay.
+        // feedback/FX handling; its stage drives the CoachBubble overlay.
         coachGuide?.let { onCoachStageChanged(it.onEvent(event)) }
+
+        // All canvas FX emission (banners, gated bursts, score floats,
+        // shockwave) is delegated to the testable helper; reduced motion is
+        // read live from settings by the frame loop.
+        emitEventFx(
+            event = event,
+            fx = fx,
+            stageSize = stageSize,
+            engine = engine,
+            copy = copy,
+            reducedMotion = reducedMotion,
+            centerOf = { blobId -> blobCenter(blobId) },
+        )
+
         when (event) {
-            is GameEvent.RoundStarted -> fx.showBanner(strings.goBanner)
+            // The go banner is emitted by emitEventFx.
+            is GameEvent.RoundStarted -> Unit
 
             is GameEvent.ChargeFull -> {
                 feedback.chargeFull()
-                val chargedBlob = engine.allBlobs().firstOrNull { it.id == event.blobId }
-                blobCenter(event.blobId)?.let { c ->
-                    fx.burst(
-                        c.x,
-                        c.y,
-                        GazeTokens.Blob.ink(chargedBlob?.type ?: BlobType.OVERTIME),
-                        count = 8,
-                        power = 0.6f,
-                    )
-                }
             }
 
             is GameEvent.BlobRepelled -> {
@@ -564,12 +581,6 @@ private fun handleGameEvents(
                 // Ultimate-cleared blobs share one whoosh/haptic from UltimateReleased.
                 // The single-blob hit boing is stereo-panned from the victim's x.
                 if (!outcome.viaUltimate) feedback.repel(outcome.blobId, blobXNorm(outcome.blobId))
-                blobCenter(outcome.blobId)?.let { c ->
-                    val blob = engine.allBlobs().firstOrNull { it.id == outcome.blobId }
-                    val radius = blob?.let { StageGeometry.radiusPx(stageSize, it) } ?: 40f
-                    fx.burst(c.x, c.y, GazeTokens.Blob.fill(outcome.type), count = if (outcome.perfect) 22 else 14)
-                    fx.scoreFloat(c.x, c.y - radius, "+${outcome.scoreGained}", GazeTokens.AccentStrong)
-                }
             }
 
             is GameEvent.ComboMilestone -> {
@@ -578,19 +589,11 @@ private fun handleGameEvents(
                     delay(120)
                     feedback.milestoneSecondPulse()
                 }
-                val text = when (event.combo) {
-                    5 -> strings.milestone5
-                    10 -> strings.milestone10
-                    else -> strings.milestoneGeneric(event.combo)
-                }
-                fx.showBanner(text, sub = if (event.bonus > 0) "+${event.bonus}" else null)
+                // The milestone banner text/sub is emitted by emitEventFx.
             }
 
             is GameEvent.BlobEscaped -> {
                 feedback.escape(event.blobId, blobXNorm(event.blobId))
-                blobCenter(event.blobId)?.let { c ->
-                    fx.burst(c.x, c.y, GazeTokens.Blob.ink(event.type), count = 10, power = 0.5f)
-                }
             }
 
             is GameEvent.UltimateReleased -> {
@@ -599,13 +602,7 @@ private fun handleGameEvents(
                     delay(70)
                     feedback.ultimateSecondPulse()
                 }
-                val center = Offset(stageSize.width / 2f, stageSize.height * 0.45f)
-                fx.shockwave(center.x, center.y, maxOf(stageSize.width, stageSize.height) * 0.78f)
-                for (outcome in event.outcomes) {
-                    blobCenter(outcome.blobId)?.let { c ->
-                        fx.burst(c.x, c.y, GazeTokens.Blob.fill(outcome.type), count = 10, power = 1.2f)
-                    }
-                }
+                // Shockwave + per-blob bursts are emitted by emitEventFx.
             }
 
             is GameEvent.PhaseChanged -> {

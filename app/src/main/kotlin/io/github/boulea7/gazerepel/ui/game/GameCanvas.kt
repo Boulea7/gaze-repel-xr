@@ -112,7 +112,14 @@ private fun DrawScope.drawStage(
         val radius = StageGeometry.radiusPx(size, blob)
         when (blob.state) {
             BlobState.DRIFTING, BlobState.TARGETED -> {
-                val squeeze = if (blob.state == BlobState.TARGETED) 1f + blob.charge * 0.05f else 1f
+                // The 1+charge*0.05 squeeze is a low-amplitude charge beat;
+                // reduced motion (I07) keeps the blob at scale 1 (the ring
+                // still communicates charge).
+                val squeeze = if (blob.state == BlobState.TARGETED && !reducedMotion) {
+                    1f + blob.charge * 0.05f
+                } else {
+                    1f
+                }
                 val alpha = StageGeometry.driftAlpha(blob)
                 drawBlobWithAlpha(center, radius, alpha) {
                     scale(squeeze, squeeze, pivot = center) {

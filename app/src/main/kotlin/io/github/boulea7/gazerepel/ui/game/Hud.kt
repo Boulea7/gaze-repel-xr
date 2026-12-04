@@ -277,9 +277,14 @@ private fun ComboPill(
     reducedMotion: Boolean,
 ) {
     val scale = remember { Animatable(1f) }
-    LaunchedEffect(combo) {
-        scale.snapTo(1.4f)
-        scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 900f))
+    LaunchedEffect(combo, reducedMotion) {
+        if (reducedMotion) {
+            // Reduced motion (I07): no 1.4 -> 1 spring pop; stay at scale 1.
+            scale.snapTo(1f)
+        } else {
+            scale.snapTo(1.4f)
+            scale.animateTo(1f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 900f))
+        }
     }
     Row(
         modifier = Modifier
@@ -309,11 +314,17 @@ private fun ComboPill(
 }
 
 @Composable
-fun CountdownOverlay(second: Int, copy: GazeCopy, fontMultiplier: Float) {
+fun CountdownOverlay(second: Int, copy: GazeCopy, fontMultiplier: Float, reducedMotion: Boolean) {
     val scale = remember { Animatable(1f) }
-    LaunchedEffect(second) {
-        scale.snapTo(1.5f)
-        scale.animateTo(1f, animationSpec = tween(420, easing = GazeTokens.EaseOut))
+    LaunchedEffect(second, reducedMotion) {
+        if (reducedMotion) {
+            // Reduced motion (I07): the countdown number stays at scale 1
+            // instead of the 1.5 -> 1 zoom.
+            scale.snapTo(1f)
+        } else {
+            scale.snapTo(1.5f)
+            scale.animateTo(1f, animationSpec = tween(420, easing = GazeTokens.EaseOut))
+        }
     }
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -360,13 +371,30 @@ fun CountdownOverlay(second: Int, copy: GazeCopy, fontMultiplier: Float) {
 }
 
 @Composable
-fun MilestoneBannerView(banner: FxBanner?, copy: GazeCopy, fontMultiplier: Float) {
+fun MilestoneBannerView(
+    banner: FxBanner?,
+    copy: GazeCopy,
+    fontMultiplier: Float,
+    reducedMotion: Boolean,
+) {
+    // Reduced motion (I07): pure fade in/out with no vertical slide; the
+    // default path keeps the one-shot rise/fall (SPEC §9 入场一次上浮淡入).
+    val enter = if (reducedMotion) {
+        androidx.compose.animation.fadeIn(tween(180))
+    } else {
+        androidx.compose.animation.fadeIn(tween(180)) +
+            androidx.compose.animation.slideInVertically(tween(260, easing = GazeTokens.EaseOut)) { -40 }
+    }
+    val exit = if (reducedMotion) {
+        androidx.compose.animation.fadeOut(tween(220))
+    } else {
+        androidx.compose.animation.fadeOut(tween(220)) +
+            androidx.compose.animation.slideOutVertically(tween(220)) { -30 }
+    }
     androidx.compose.animation.AnimatedVisibility(
         visible = banner != null,
-        enter = androidx.compose.animation.fadeIn(tween(180)) +
-            androidx.compose.animation.slideInVertically(tween(260, easing = GazeTokens.EaseOut)) { -40 },
-        exit = androidx.compose.animation.fadeOut(tween(220)) +
-            androidx.compose.animation.slideOutVertically(tween(220)) { -30 },
+        enter = enter,
+        exit = exit,
     ) {
         if (banner != null) {
             Column(
