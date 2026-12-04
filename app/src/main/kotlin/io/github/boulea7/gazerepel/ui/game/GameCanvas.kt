@@ -70,7 +70,11 @@ private fun DrawScope.drawStage(
     // 1. Stage backdrop.
     drawRect(brush = GazeTokens.StageSky)
 
-    // 2. Far vanishing glow + faint perspective lanes.
+    // 2. Far vanishing radial glow: a soft depth cue only. The three fan
+    // lane lines that used to run from the vanishing point to the bottom edge
+    // were removed (glass P11): in store frames they read as leftover reference
+    // guides forming an X + cross skeleton. Depth is carried by blob scale,
+    // overlap and the contact shadows in BlobArt instead.
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(Color(0x33C9B8F0), Color(0x00C9B8F0)),
@@ -80,17 +84,8 @@ private fun DrawScope.drawStage(
         radius = w * 0.42f,
         center = vanish,
     )
-    val laneColor = Color(0x145E5240)
-    listOf(0.12f, 0.5f, 0.88f).forEach { xFrac ->
-        drawLine(
-            color = laneColor,
-            start = vanish,
-            end = Offset(w * xFrac, h * 0.99f),
-            strokeWidth = 1.5f,
-        )
-    }
 
-    // 3. Near line (where blobs do their cute "too close" beat).
+    // 3. Near ground horizon (where blobs do their cute "too close" beat).
     val nearY = h * StageGeometry.NEAR_Y_FRAC
     drawRect(
         brush = Brush.verticalGradient(
@@ -103,10 +98,10 @@ private fun DrawScope.drawStage(
         size = Size(w, h - nearY),
     )
     drawLine(
-        color = GazeTokens.HairlineStrong,
+        color = GazeTokens.Hairline,
         start = Offset(w * 0.05f, nearY),
         end = Offset(w * 0.95f, nearY),
-        strokeWidth = 2f,
+        strokeWidth = 1.5f,
     )
 
     // 4. Shockwaves behind blobs are drawn after; draw blob layer sorted far→near.
