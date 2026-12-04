@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.boulea7.gazerepel.core.BlobState
 import io.github.boulea7.gazerepel.core.GameEngine
+import io.github.boulea7.gazerepel.core.GamePhase
 import io.github.boulea7.gazerepel.tokens.GazeTokens
 
 /**
@@ -139,6 +140,23 @@ private fun DrawScope.drawStage(
             BlobState.REPELLED -> drawRepelledBlob(blob, center, radius, engine.playTimeMs, vanish, reducedMotion)
 
             BlobState.ESCAPED -> drawEscapedBlob(blob, center, radius, engine.playTimeMs, reducedMotion)
+        }
+    }
+
+    // 4b. Keyboard virtual-crosshair four-corner marker (SPEC §6
+    // keyboardTargetId / U1-I09). It is drawn on top of the blob layer for the
+    // freshly cycled DRIFTING target only; once the 120 ms debounce locks it,
+    // the blob becomes TARGETED and the charge ring takes over the indication
+    // (U1: "锁定后仍由蓄力环接管"). Gaze/ray hover clears the marker slot.
+    if (engine.phase == GamePhase.PLAYING) {
+        engine.keyboardCrosshairId?.let { crosshairId ->
+            val crosshairBlob = engine.allBlobs().firstOrNull { it.id == crosshairId }
+            if (crosshairBlob != null && crosshairBlob.state == BlobState.DRIFTING) {
+                drawKeyboardCrosshair(
+                    center = StageGeometry.center(size, crosshairBlob, engine.playTimeMs),
+                    radius = StageGeometry.radiusPx(size, crosshairBlob),
+                )
+            }
         }
     }
 

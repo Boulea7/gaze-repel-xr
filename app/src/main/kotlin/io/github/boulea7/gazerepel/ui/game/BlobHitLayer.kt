@@ -70,6 +70,10 @@ fun BlobHitLayer(
             LaunchedEffect(isHovered, blob.id) {
                 if (isHovered) {
                     engine.setHoverTarget(blob.id)
+                    // Gaze / controller ray has taken the target: drop the
+                    // keyboard four-corner marker so only the hover/charge
+                    // indication remains (SPEC §6 keyboardTargetId hand-off).
+                    engine.clearKeyboardCrosshair()
                 } else if (engine.hoveredTargetId == blob.id) {
                     engine.setHoverTarget(null)
                 }

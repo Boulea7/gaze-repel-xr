@@ -82,6 +82,17 @@ class GameEngine(
     var hoveredTargetId: Long? = null
         private set
 
+    /**
+     * Dedicated keyboard virtual-crosshair marker slot (SPEC §6
+     * `keyboardTargetId`). It mirrors [hoveredTargetId] whenever Tab / arrows
+     * cycle the target, but is independent so the four-corner marker can be
+     * drawn immediately after a cycle — without waiting for the 120 ms lock
+     * debounce that gates charge. Gaze / ray hover clears it via
+     * [clearKeyboardCrosshair] once the eye/ray path takes over.
+     */
+    var keyboardCrosshairId: Long? = null
+        private set
+
     private var candidateId: Long? = null
     private var lockDebounceMs: Long = 0L
     private var lockedTargetId: Long? = null
@@ -128,6 +139,7 @@ class GameEngine(
         val ids = activeBlobs().map { it.id }
         if (ids.isEmpty()) {
             hoveredTargetId = null
+            keyboardCrosshairId = null
             return null
         }
         val currentIndex = ids.indexOf(hoveredTargetId)
@@ -137,7 +149,20 @@ class GameEngine(
             else -> (currentIndex - 1 + ids.size) % ids.size
         }
         hoveredTargetId = ids[nextIndex]
+        // Independent marker slot: the Canvas draws the four-corner crosshair
+        // from this value on the very next frame, while hoveredTargetId keeps
+        // driving the debounced charge pipeline.
+        keyboardCrosshairId = ids[nextIndex]
         return hoveredTargetId
+    }
+
+    /**
+     * Clear the keyboard crosshair marker. Called when gaze / ray hover enters a
+     * hit box so the eye/ray path owns the target indication again (the charge
+     * ring takes over once the debounced lock engages).
+     */
+    fun clearKeyboardCrosshair() {
+        keyboardCrosshairId = null
     }
 
     /** Pause the round; only valid while PLAYING. Clocks freeze until [resume]. */

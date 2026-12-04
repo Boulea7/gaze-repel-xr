@@ -269,6 +269,48 @@ fun DrawScope.drawChargeRing(
 }
 
 /**
+ * Keyboard virtual-crosshair marker (SPEC §6 `keyboardTargetId`, interaction
+ * U1/I09): four rounded corner brackets around a DRIFTING blob immediately
+ * after Tab / arrow cycling. The bracket square sits at [radius] * 1.55 —
+ * outside the charge ring's outer edge (ringR = r*1.32 plus half the
+ * r*0.13 stroke ≈ 1.385r) — and uses the single clay [GazeTokens.Accent] with
+ * open brackets instead of a full circle so it stays visually distinct from
+ * the indigo charge ring that takes over once the target locks.
+ */
+fun DrawScope.drawKeyboardCrosshair(center: Offset, radius: Float) {
+    val bracketR = radius * 1.55f
+    val armLength = radius * 0.34f
+    val strokeWidth = radius * 0.07f
+    val color = GazeTokens.Accent
+    // Four L-shaped corner brackets: (signX, signY) is the outer corner; each
+    // arm runs inward along its axis for armLength. Round caps keep the short
+    // segments soft and consistent with the blob's own line work.
+    val corners = listOf(
+        -1f to -1f, // top-left
+        1f to -1f,  // top-right
+        -1f to 1f,  // bottom-left
+        1f to 1f,   // bottom-right
+    )
+    for ((signX, signY) in corners) {
+        val corner = Offset(center.x + signX * bracketR, center.y + signY * bracketR)
+        drawLine(
+            color = color,
+            start = corner,
+            end = Offset(corner.x - signX * armLength, corner.y),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = corner,
+            end = Offset(corner.x, corner.y - signY * armLength),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
  * Color of the locked-target charge percentage in the bottom status capsule.
  * It is the text-side counterpart of [drawChargeRing]'s arc: while charging the
  * percentage shares the ring's mid-charge indigo [GazeTokens.Blob.OvertimeInk]
