@@ -195,6 +195,30 @@ class ChallengeShareCardRenderTest {
             "dialog PNG too small (${out.length()}B): ${out.absolutePath}",
             out.length() > 30_000L,
         )
+
+        // Item 1 / glass P01 regression guard: with an empty input the CTA is
+        // the always-enabled warm-grey disabled pair. The #E8E1D6 container
+        // must form a large flat fill (>= 200 near-color pixels); the old
+        // enabled=false PICO disable-alpha wash (#E8C9BC-ish clay) must not
+        // reappear as a fill.
+        val disabledContainer = PngPixelProbe.Rgb(0xE8, 0xE1, 0xD6)
+        val oldWashedContainer = PngPixelProbe.Rgb(0xE8, 0xC9, 0xBC)
+        val newContainerPixels = PngPixelProbe.countNearColorPixels(out, disabledContainer, tolerance = 10)
+        val oldWashPixels = PngPixelProbe.countNearColorPixels(out, oldWashedContainer, tolerance = 10)
+        println(
+            "CHALLENGE_DIALOG_COLORS new#E8E1D6=$newContainerPixels " +
+                "oldWash#E8C9BC=$oldWashPixels -> ${out.absolutePath}",
+        )
+        assertTrue(
+            "disabled CTA container #E8E1D6 missing in dialog PNG: only $newContainerPixels " +
+                "near-color pixels (expected >= 200)",
+            newContainerPixels >= 200,
+        )
+        assertTrue(
+            "old PICO disable-alpha wash #E8C9BC reappeared as a CTA fill: $oldWashPixels " +
+                "near-color pixels (expected < 200)",
+            oldWashPixels < 200,
+        )
         println("CHALLENGE_DIALOG ${out.length()}B -> ${out.absolutePath}")
     }
 }

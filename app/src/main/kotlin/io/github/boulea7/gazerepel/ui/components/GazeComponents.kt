@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -171,7 +172,16 @@ fun <T> GazeSegmented(
     }
 }
 
-/** Single primary clay-accent action button (PICO Button keeps the spatial pipeline). */
+/**
+ * Single primary clay-accent action button (PICO Button keeps the spatial pipeline).
+ *
+ * [containerColor] / [contentColor] override the brand pair for states that need
+ * a deliberate non-accent look (e.g. the challenge dialog's empty-code CTA uses
+ * the warm-grey disabled pair while staying `enabled = true` — the PICO Button
+ * washes `enabled=false` with ~0.3 alpha via LocalDisableAlpha, which is exactly
+ * the contrast bug this override avoids). The icon and label always take the
+ * resolved [contentColor]; they must never hard-code [GazeTokens.InkOnAccent].
+ */
 @Composable
 fun GazePrimaryButton(
     text: String,
@@ -181,21 +191,25 @@ fun GazePrimaryButton(
     leadingIcon: ImageVector? = null,
     iconContentDescription: String? = null,
     fontMultiplier: Float = 1f,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
 ) {
+    val container = containerColor ?: GazeTokens.Accent
+    val fg = contentColor ?: GazeTokens.InkOnAccent
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.gazeHitTarget(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = GazeTokens.Accent,
-            contentColor = GazeTokens.InkOnAccent,
+            containerColor = container,
+            contentColor = fg,
         ),
     ) {
         if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = iconContentDescription,
-                tint = GazeTokens.InkOnAccent,
+                tint = fg,
                 modifier = Modifier.size(24.dp),
             )
             Box(modifier = Modifier.size(GazeTokens.GapSm))
@@ -204,7 +218,7 @@ fun GazePrimaryButton(
             text = text,
             fontSize = GazeTokens.BodySize.scaledBy(fontMultiplier),
             fontWeight = GazeTokens.WeightSemiBold,
-            color = GazeTokens.InkOnAccent,
+            color = fg,
         )
     }
 }
@@ -227,6 +241,10 @@ fun GazeGlassButton(
         enabled = enabled,
         modifier = modifier
             .gazeHitTarget()
+            // glass P08: the translucent fill alone had no readable edge on the
+            // warm paper; a 1dp strong hairline pill gives every secondary glass
+            // action (paste / close / got-it / settlement secondaries) a boundary.
+            .border(1.dp, GazeTokens.HairlineStrong, RoundedCornerShape(GazeTokens.RadiusPill))
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
         colors = ButtonDefaults.buttonColors(
             containerColor = if (opaque) Color.White else GazeTokens.GlassPill,

@@ -67,6 +67,13 @@ object GazeTokens {
     val InkMuted: Color = Color(0xFF6B6354)      // >= 4.5:1 on glass
     val InkOnAccent: Color = Color(0xFFFFF8F2)
 
+    // Explicit disabled-CTA pair for buttons that stay enabled=true and swap
+    // their own colors (the PICO Button applies a ~0.3 disable-alpha wash via
+    // LocalDisableAlpha when enabled=false, which destroyed the old contrast).
+    // #4C463C on #E8E1D6 measures ~7.2:1 by the WCAG relative-luminance formula.
+    val DisabledButtonContainer: Color = Color(0xFFE8E1D6) // warm grey soft fill
+    val DisabledButtonContent: Color = Color(0xFF4C463C)  // warm ink on that fill
+
     // Single clay-orange brand accent (GlassTokens AccentLight).
     val Accent: Color = Color(0xFFC05F3C)
     val AccentStrong: Color = Color(0xFFA84E2E)

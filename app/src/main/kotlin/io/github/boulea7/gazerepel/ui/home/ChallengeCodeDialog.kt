@@ -127,6 +127,15 @@ fun ChallengeCodeDialog(
                 },
             )
 
+            // Format help (onboarding U13/U19): where to find the code and the
+            // GR-XXXX-XXXX shape, including case-insensitive paste support.
+            Text(
+                text = copy.challengeDialogHelp,
+                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                color = GazeTokens.InkMuted,
+                maxLines = 2,
+            )
+
             if (error) {
                 Text(
                     text = copy.challengeInvalid,
@@ -153,12 +162,19 @@ fun ChallengeCodeDialog(
                     onClick = onDismiss,
                     fontMultiplier = fontMultiplier,
                 )
+                // The CTA stays enabled=true and swaps to the explicit warm-grey
+                // disabled pair for empty input: the PICO Button's enabled=false
+                // path applies a ~0.3 disable-alpha wash (see Hud.kt UltimateButton),
+                // which produced the 1.45:1 contrast failure (glass P01).
+                val codeValid = text.isNotBlank()
                 GazePrimaryButton(
                     text = copy.challengeStart,
                     onClick = {
-                        if (!onSubmit(text)) error = true
+                        if (text.isNotBlank() && !onSubmit(text)) error = true
                     },
-                    enabled = text.isNotBlank(),
+                    enabled = true,
+                    containerColor = if (codeValid) GazeTokens.Accent else GazeTokens.DisabledButtonContainer,
+                    contentColor = if (codeValid) GazeTokens.InkOnAccent else GazeTokens.DisabledButtonContent,
                     modifier = Modifier.weight(1f),
                     fontMultiplier = fontMultiplier,
                 )

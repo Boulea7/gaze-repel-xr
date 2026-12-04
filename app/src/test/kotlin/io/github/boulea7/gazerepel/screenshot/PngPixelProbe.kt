@@ -31,6 +31,9 @@ object PngPixelProbe {
         val pixels: ByteArray,
     )
 
+    /** An sRGB target color for [countNearColorPixels]. */
+    data class Rgb(val red: Int, val green: Int, val blue: Int)
+
     fun readRaster(png: File): Raster {
         val bytes = png.readBytes()
         require(bytes.size >= 33) { "not a PNG (too small): ${png.absolutePath}" }
@@ -151,6 +154,38 @@ object PngPixelProbe {
             val green = pixels[i + 1].toInt() and 0xFF
             val blue = pixels[i + 2].toInt() and 0xFF
             if (red in 40..120 && green in 95..160 && blue in 65..120 && green > red + 15) {
+                count++
+            }
+            i += channels
+        }
+        return count
+    }
+
+    /**
+     * Counts pixels whose RGB channels are each within [tolerance] (absolute
+     * 0..255 difference) of [target]. Large opaque fills match almost exactly;
+     * the tolerance only absorbs anti-aliased edges and rasterization noise.
+     *
+     * This backs the disabled-CTA regression: the empty-input challenge dialog
+     * must paint the explicit warm-grey `#E8E1D6` container (new
+     * [io.github.boulea7.gazerepel.tokens.GazeTokens.DisabledButtonContainer])
+     * instead of the PICO `enabled=false` disable-alpha wash that produced the
+     * old clay-ish `#E8C9BC` fill at ~1.45:1 text contrast.
+     */
+    fun countNearColorPixels(png: File, target: Rgb, tolerance: Int = 12): Int {
+        val raster = readRaster(png)
+        val pixels = raster.pixels
+        val channels = raster.channels
+        var count = 0
+        var i = 0
+        while (i + 2 < pixels.size) {
+            val red = pixels[i].toInt() and 0xFF
+            val green = pixels[i + 1].toInt() and 0xFF
+            val blue = pixels[i + 2].toInt() and 0xFF
+            if (abs(red - target.red) <= tolerance &&
+                abs(green - target.green) <= tolerance &&
+                abs(blue - target.blue) <= tolerance
+            ) {
                 count++
             }
             i += channels
