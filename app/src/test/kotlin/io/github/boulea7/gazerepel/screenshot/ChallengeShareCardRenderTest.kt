@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.gazerepel.core.ChallengeCode
+import io.github.boulea7.gazerepel.core.DailyChallenge
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.EndReason
 import io.github.boulea7.gazerepel.core.LocaleTag
@@ -26,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -100,6 +102,70 @@ class ChallengeShareCardRenderTest {
             out.length() > 100_000L,
         )
         println("CHALLENGE_SHARE_CARD $code ${bitmap.width}x${bitmap.height} ${out.length()}B -> ${out.absolutePath}")
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun rendersDailyShareCardPng() {
+        StoreScreenFixtures.configureSharedSettings(LocaleTag.ZH)
+
+        val today = LocalDate.now()
+        val key = DailyChallenge.dateKey(today)
+        val seed = DailyChallenge.seedForDate(today)
+        val best = 3240
+        val stats = RoundStats(
+            score = best,
+            repelled = 16,
+            maxCombo = 12,
+            perfectCount = 12,
+            escaped = 1,
+            calm = 92,
+            durationMs = DailyChallenge.DAILY_DIFFICULTY.durationMs,
+            endedReason = EndReason.TIME_UP,
+            ultimateCount = 1,
+        )
+        val title = TitleEvaluator.evaluate(
+            stats = stats,
+            overtimeRepelled = 7,
+            unreadRepelled = 4,
+        )
+        val result = RoundResult(
+            sessionId = "daily-share-$key",
+            difficulty = DailyChallenge.DAILY_DIFFICULTY,
+            stats = stats,
+            titleId = title.id,
+            achievedAtEpochMs = LocalDateTime.of(today.year, today.monthValue, today.dayOfMonth, 20, 30)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli(),
+            seed = seed,
+        )
+
+        val bitmap = ShareCardRenderer.render(
+            result = result,
+            locale = LocaleTag.ZH,
+            isNewRecord = true,
+            daily = ShareCardRenderer.DailyCardInfo(dateKey = key, bestScore = best),
+        )
+        assertEquals("share card width", ShareCardRenderer.WIDTH, bitmap.width)
+        assertEquals("share card height", ShareCardRenderer.HEIGHT, bitmap.height)
+
+        val dir = screensDir
+        dir.mkdirs()
+        val out = File(dir, "real-share-card-daily-zh.png")
+        FileOutputStream(out).use { stream ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                "PNG compression failed for ${out.absolutePath}"
+            }
+        }
+        bitmap.recycle()
+
+        assertTrue("daily share card PNG was not written: ${out.absolutePath}", out.exists())
+        assertTrue(
+            "daily share card PNG too small (${out.length()}B): ${out.absolutePath}",
+            out.length() > 100_000L,
+        )
+        println("DAILY_SHARE_CARD $key seed=$seed ${out.length()}B -> ${out.absolutePath}")
     }
 
     @Test

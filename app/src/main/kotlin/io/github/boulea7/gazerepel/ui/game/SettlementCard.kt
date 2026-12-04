@@ -74,6 +74,8 @@ fun SettlementCard(
     onViewHall: () -> Unit,
     onHome: () -> Unit,
     challengeCode: String? = null,
+    /** Localized daily-challenge line (date + today's best); null for normal rounds. */
+    dailyStrip: String? = null,
 ) {
     val result = recorded.result
     val stats = result.stats
@@ -111,7 +113,10 @@ fun SettlementCard(
                             top = GazeTokens.SectionGap,
                             bottom = GazeTokens.GapMin,
                         ),
-                    verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
+                    // 10dp rhythm keeps the full header + daily strip + hero +
+                    // 3x2 stats inside the 668dp card viewport at standard font;
+                    // the achievements list still scrolls when unlocked.
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     // Header: original blob mark + ended reason / record badge + title.
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -160,6 +165,40 @@ fun SettlementCard(
                                 fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
                                 fontWeight = GazeTokens.WeightMedium,
                                 color = GazeTokens.InkMuted,
+                            )
+                        }
+                    }
+
+                    // Daily-challenge strip (ITEM 2): the local date key and the
+                    // persisted best score for that date, e.g.
+                    // 「每日挑战 · 2026-12-04 · 今日最佳 2860」.
+                    if (dailyStrip != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .gazeGlassSurface(
+                                    shape = RoundedCornerShape(GazeTokens.RadiusRow),
+                                    fill = GazeTokens.AccentSoft,
+                                    opaque = opaque,
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(RoundedCornerShape(GazeTokens.RadiusPill))
+                                    .background(GazeTokens.Accent),
+                            )
+                            Text(
+                                text = dailyStrip,
+                                modifier = Modifier.weight(1f),
+                                fontSize = GazeTokens.MetaSize.scaledBy(fontMultiplier),
+                                fontWeight = GazeTokens.WeightSemiBold,
+                                color = GazeTokens.AccentStrong,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -243,7 +282,7 @@ fun SettlementCard(
                                 fill = GazeTokens.GlassCard,
                                 opaque = opaque,
                             )
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
@@ -361,7 +400,7 @@ fun SettlementCard(
                     .padding(
                         start = GazeTokens.SectionGap,
                         end = GazeTokens.SectionGap,
-                        top = GazeTokens.GapMin,
+                        top = 12.dp,
                         bottom = GazeTokens.SectionGap,
                     ),
                 verticalArrangement = Arrangement.spacedBy(GazeTokens.GapMin),
@@ -445,7 +484,7 @@ private fun StatTile(
                 fill = GazeTokens.GlassCard,
                 opaque = opaque,
             )
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

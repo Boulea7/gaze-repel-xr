@@ -76,6 +76,7 @@ fun GazeMainRoot() {
                 copy = copy,
                 feedback = feedback,
                 onStart = { app.startRound() },
+                onStartDaily = { app.startDailyChallenge() },
                 onOpenHall = { openGazeHall(navigator) },
                 onOpenSettings = { app.openSettings() },
             )

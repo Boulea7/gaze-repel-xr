@@ -17,6 +17,12 @@ import io.github.boulea7.gazerepel.core.GamePhase
 class RoundSession(
     val difficulty: Difficulty,
     seed: Long,
+    /**
+     * Non-null ISO local-date key when this round is the daily challenge
+     * (seed derived from that date by [io.github.boulea7.gazerepel.core.DailyChallenge]);
+     * null for normal random-seed and typed-code rounds.
+     */
+    val dailyDateKey: String? = null,
 ) {
     val engine: GameEngine = GameEngine(difficulty = difficulty, seed = seed)
 

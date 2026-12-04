@@ -171,7 +171,7 @@ fun GameScreen(
                         // failure-isolated inside GameApp.recordSettlement.
                         scope.launch {
                             val recorded = withContext(Dispatchers.IO) {
-                                app.recordSettlement(result)
+                                app.recordSettlement(result, dailyDateKey = session.dailyDateKey)
                             }
                             if (recorded == null) {
                                 app.showToast(copyState.value.settlementSaveFailedToast)
@@ -301,7 +301,14 @@ fun GameScreen(
                 },
                 onRestart = {
                     feedback.uiConfirm()
-                    app.startRound(engine.difficulty)
+                    // A daily round restarts the same date-seeded plan so the
+                    // player can beat today's best; normal rounds draw a new seed.
+                    val dailyKey = session.dailyDateKey
+                    if (dailyKey != null) {
+                        app.startDailyChallenge(java.time.LocalDate.parse(dailyKey))
+                    } else {
+                        app.startRound(engine.difficulty)
+                    }
                 },
                 onSettings = { app.openSettings() },
                 onOpenHall = openHallFromGame,
@@ -315,6 +322,13 @@ fun GameScreen(
         // Settlement layer.
         val recorded = app.lastSettlement
         if (recorded != null && engine.phase == GamePhase.SETTLED) {
+            val dailyKey = session.dailyDateKey
+            val dailyStrip = dailyKey?.let { key ->
+                copy.dailyResultStrip(
+                    key,
+                    app.profile.dailyBest[key] ?: recorded.result.stats.score,
+                )
+            }
             SettlementCard(
                 recorded = recorded,
                 isNewRecord = app.lastNewRecord,
@@ -322,6 +336,7 @@ fun GameScreen(
                 fontMultiplier = fontMultiplier,
                 shareBusy = app.shareBusy,
                 challengeCode = ChallengeCode.codeFor(recorded.result),
+                dailyStrip = dailyStrip,
                 onSaveShare = {
                     scope.launch {
                         val outcome = withContext(Dispatchers.IO) {
@@ -350,7 +365,12 @@ fun GameScreen(
                 },
                 onReplay = {
                     feedback.uiConfirm()
-                    app.startRound(recorded.result.difficulty)
+                    val dailyKey = session.dailyDateKey
+                    if (dailyKey != null) {
+                        app.startDailyChallenge(java.time.LocalDate.parse(dailyKey))
+                    } else {
+                        app.startRound(recorded.result.difficulty)
+                    }
                 },
                 onViewHall = {
                     feedback.uiClick()

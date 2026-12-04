@@ -87,12 +87,18 @@ object CoreJson {
         val titles = JSONArray()
         profile.titlesSeen.forEach { titles.put(it) }
 
+        val dailyBest = JSONObject()
+        for ((dateKey, best) in profile.dailyBest) {
+            dailyBest.put(dateKey, best)
+        }
+
         return JSONObject()
             .put("version", PROFILE_VERSION)
             .put("totals", totalsJson)
             .put("achievements", achievements)
             .put("titlesSeen", titles)
             .put("coachCompleted", profile.coachCompleted)
+            .put("dailyBest", dailyBest)
             .toString()
     }
 
@@ -117,6 +123,12 @@ object CoreJson {
             titles += titlesArray.optString(i, "")
         }
 
+        val dailyBestJson = root.optJSONObject("dailyBest") ?: JSONObject()
+        val dailyBest = HashMap<String, Int>(dailyBestJson.length())
+        for (key in dailyBestJson.keys()) {
+            dailyBest[key] = dailyBestJson.optInt(key, 0)
+        }
+
         return Profile(
             totals = Totals(
                 rounds = totalsJson.optInt("rounds", 0),
@@ -129,6 +141,7 @@ object CoreJson {
             achievements = achievements,
             titlesSeen = titles,
             coachCompleted = root.optBoolean("coachCompleted", false),
+            dailyBest = dailyBest,
         )
     }
 

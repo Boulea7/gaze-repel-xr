@@ -160,6 +160,12 @@ data class GazeCopy(
     val coachSuccessTitle: String = "",
     val coachSuccessBody: String = "",
     val coachDismiss: String = "",
+    // Daily challenge (local-date deterministic seed, ITEM 2)
+    val dailyEntryTitle: String = "",
+    val dailyEntryBest: (date: String, best: Int) -> String = { _, _ -> "" },
+    val dailyEntryNoBest: (date: String) -> String = { _ -> "" },
+    val dailyResultStrip: (date: String, best: Int) -> String = { _, _ -> "" },
+    val dailyShareLine: (date: String, best: Int) -> String = { _, _ -> "" },
 )
 
 object GazeStrings {
@@ -348,6 +354,11 @@ object GazeStrings {
         coachSuccessTitle = "漂亮，就是这样！",
         coachSuccessBody = "盯住 → 蓄力 → 捏合；连串成连击，能量满还能放大招清屏",
         coachDismiss = "知道了",
+        dailyEntryTitle = "每日挑战",
+        dailyEntryBest = { date, best -> "$date · 今日最佳 $best" },
+        dailyEntryNoBest = { date -> "$date · 同日同种子，人人同一波" },
+        dailyResultStrip = { date, best -> "每日挑战 · $date · 今日最佳 $best" },
+        dailyShareLine = { date, best -> "每日挑战 $date · 最佳 $best" },
     )
 
     private val en = GazeCopy(
@@ -502,5 +513,10 @@ object GazeStrings {
         coachSuccessTitle = "Nice, that's it!",
         coachSuccessBody = "Gaze → charge → pinch. Chain combos and fill the ultimate to clear the field",
         coachDismiss = "Got it",
+        dailyEntryTitle = "Daily Challenge",
+        dailyEntryBest = { date, best -> "$date · Today's best $best" },
+        dailyEntryNoBest = { date -> "$date · Same seed, same waves for everyone" },
+        dailyResultStrip = { date, best -> "Daily Challenge · $date · Best $best" },
+        dailyShareLine = { date, best -> "DAILY $date · BEST $best" },
     )
 }

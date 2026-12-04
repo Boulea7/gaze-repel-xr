@@ -66,15 +66,31 @@ class StoreScreenScreenshotTest {
     @Test
     @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
     fun realHomeChinese() {
-        StoreScreenFixtures.configureSharedSettings(LocaleTag.ZH)
+        StoreScreenFixtures.emptyHomeState(LocaleTag.ZH)
         captureStorePng("real-home-zh.png") { HomeCaptureHost(LocaleTag.ZH) }
     }
 
     @Test
     @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
     fun realHomeEnglish() {
-        StoreScreenFixtures.configureSharedSettings(LocaleTag.EN)
+        StoreScreenFixtures.emptyHomeState(LocaleTag.EN)
         captureStorePng("real-home-en.png") { HomeCaptureHost(LocaleTag.EN) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realHomeDailyChinese() {
+        // ITEM 2 evidence frame: the menu with the 每日挑战 entry showing
+        // today's date and the persisted best score.
+        StoreScreenFixtures.dailyHomeSample(LocaleTag.ZH)
+        captureStorePng("real-home-daily-zh.png") { HomeCaptureHost(LocaleTag.ZH) }
+    }
+
+    @Test
+    @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
+    fun realDailySettlementChinese() {
+        val sample = StoreScreenFixtures.dailySettlementSample(LocaleTag.ZH)
+        captureStorePng("real-daily-settlement-zh.png") { SettlementCaptureHost(sample) }
     }
 
     @Test
@@ -241,6 +257,7 @@ class StoreScreenScreenshotTest {
                 copy = copy,
                 fontMultiplier = 1f,
                 shareBusy = false,
+                dailyStrip = sample.dailyStrip,
                 onSaveShare = { },
                 onReplay = { },
                 onViewHall = { },

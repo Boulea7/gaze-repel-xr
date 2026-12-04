@@ -176,6 +176,24 @@ class GameRepository(
     }
 
     /**
+     * Folds a daily-challenge score into [Profile.dailyBest] for [dateKey],
+     * keeping only the max score per local date. Load-copy-save like the other
+     * profile mutations; returns the persisted profile (unchanged when the new
+     * score does not beat the stored best, but still re-saved is unnecessary —
+     * the in-memory returned profile is the current one either way).
+     */
+    fun recordDailyBest(dateKey: String, score: Int): Profile {
+        val previous = loadProfile()
+        val currentBest = previous.dailyBest[dateKey] ?: 0
+        if (score <= currentBest) return previous
+        val updated = previous.copy(
+            dailyBest = previous.dailyBest.toMutableMap().apply { put(dateKey, score) },
+        )
+        profileStore.save(updated)
+        return updated
+    }
+
+    /**
      * Computes newly satisfied achievements against [profile], stamps their
      * unlock time with [clock], and returns the stamped profile plus defs.
      */

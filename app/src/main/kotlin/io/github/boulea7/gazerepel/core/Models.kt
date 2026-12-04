@@ -226,6 +226,13 @@ data class Profile(
      * existing players see the coach once.
      */
     val coachCompleted: Boolean = false,
+    /**
+     * Daily-challenge best score per local calendar date, keyed by the ISO
+     * `yyyy-MM-dd` key from [DailyChallenge.dateKey]. Only the max score of
+     * each date is kept; old profile.json files without the field decode as
+     * an empty map.
+     */
+    val dailyBest: Map<String, Int> = emptyMap(),
 ) {
     companion object {
         fun empty(): Profile = Profile()

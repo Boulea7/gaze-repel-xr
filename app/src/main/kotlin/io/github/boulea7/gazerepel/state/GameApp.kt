@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.boulea7.gazerepel.core.ChallengeCode
+import io.github.boulea7.gazerepel.core.DailyChallenge
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.GamePhase
 import io.github.boulea7.gazerepel.core.GameRepository
@@ -18,6 +19,7 @@ import io.github.boulea7.gazerepel.data.MediaStoreSaver
 import io.github.boulea7.gazerepel.data.SettingsStore
 import io.github.boulea7.gazerepel.data.ShareCardRenderer
 import io.github.boulea7.gazerepel.i18n.GazeStrings
+import java.time.LocalDate
 
 /** Tabs of the independent GazeRepelHall window. */
 enum class HallTab { LEADERBOARD, ACHIEVEMENTS }
@@ -71,6 +73,15 @@ class GameApp {
 
     /** The active round session; null on HOME. */
     var session by mutableStateOf<RoundSession?>(null)
+        private set
+
+    /**
+     * ISO local-date key of the active daily challenge round, or null for
+     * normal / typed-code rounds. Set by [startDailyChallenge], cleared by
+     * [startRound] and [exitToHome]; the settlement flow uses it to fold the
+     * score into [Profile.dailyBest] and to label the result/share card.
+     */
+    var activeDailyKey by mutableStateOf<String?>(null)
         private set
 
     /** The latest recorded settlement, shown by the settlement card. Cleared on start/home. */
@@ -164,7 +175,7 @@ class GameApp {
      * Starts a fresh round. When [seed] is null (the normal menu / replay /
      * restart paths) a fresh random seed is drawn via [ChallengeCode.newSeed];
      * a challenge entry passes the decoded seed so the [WaveDirector] plan is
-     * identical to the challenger's round.
+     * identical to the challenger's round. Any daily context is cleared.
      */
     fun startRound(
         difficulty: Difficulty = settings.defaultDifficulty,
@@ -173,10 +184,31 @@ class GameApp {
         lastSettlement = null
         lastNewRecord = false
         toast = null
+        activeDailyKey = null
         val roundSeed = seed ?: ChallengeCode.newSeed()
         session = RoundSession(
             difficulty = difficulty,
             seed = roundSeed,
+        )
+    }
+
+    /**
+     * Starts the 每日挑战 daily round for [date] (defaults to the device's
+     * local today): the fixed [DailyChallenge.DAILY_DIFFICULTY] with the
+     * deterministic date-derived seed, so every device on the same date plays
+     * the exact same waves. The date key is remembered for the per-date best
+     * score and the result/share-card date line.
+     */
+    fun startDailyChallenge(date: LocalDate = LocalDate.now()) {
+        lastSettlement = null
+        lastNewRecord = false
+        toast = null
+        val key = DailyChallenge.dateKey(date)
+        activeDailyKey = key
+        session = RoundSession(
+            difficulty = DailyChallenge.DAILY_DIFFICULTY,
+            seed = DailyChallenge.seedForDate(date),
+            dailyDateKey = key,
         )
     }
 
@@ -196,6 +228,7 @@ class GameApp {
         session = null
         lastSettlement = null
         lastNewRecord = false
+        activeDailyKey = null
         gameBackHandler = null
     }
 
@@ -208,17 +241,26 @@ class GameApp {
      * is set for the Hall error state and the caller shows a save-failed toast.
      * Returns the recorded round on success, null when persistence failed.
      *
+     * When [dailyDateKey] is non-null (a 每日挑战 round), the score is also
+     * folded into [Profile.dailyBest] (max per date) before the observable
+     * profile is published, so the settlement card and the menu entry show
+     * today's best.
+     *
      * Callers invoke this on [kotlinx.coroutines.Dispatchers.IO] so the disk
      * writes never run on the frame/main thread.
      */
-    fun recordSettlement(result: RoundResult): RecordedRound? {
+    fun recordSettlement(result: RoundResult, dailyDateKey: String? = null): RecordedRound? {
         return try {
             val recorded = repository.recordRound(result)
+            var updatedProfile = recorded.profile
+            if (dailyDateKey != null) {
+                updatedProfile = repository.recordDailyBest(dailyDateKey, result.stats.score)
+            }
             board = recorded.leaderboard
-            profile = recorded.profile
-            lastSettlement = recorded
+            profile = updatedProfile
+            lastSettlement = recorded.copy(profile = updatedProfile)
             lastNewRecord = isTopRank(result)
-            recorded
+            lastSettlement
         } catch (t: Throwable) {
             dataError = t.message ?: "storage unavailable"
             lastSettlement = RecordedRound(
@@ -266,10 +308,19 @@ class GameApp {
         shareBusy = true
         return try {
             val isNewRecord = isTopRank(result)
+            // A daily round prints its date key and the persisted per-date best
+            // (which already includes this just-recorded score).
+            val daily = activeDailyKey?.let { key ->
+                ShareCardRenderer.DailyCardInfo(
+                    dateKey = key,
+                    bestScore = profile.dailyBest[key] ?: result.stats.score,
+                )
+            }
             val bitmap = ShareCardRenderer.render(
                 result = result,
                 locale = settings.locale,
                 isNewRecord = isNewRecord,
+                daily = daily,
             )
             val fileName = "GazeRepel_${result.sessionId.take(8)}.png"
             val uri = MediaStoreSaver.saveShareCard(appContext, bitmap, fileName)

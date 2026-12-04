@@ -34,10 +34,18 @@ object ShareCardRenderer {
     const val WIDTH = 1080
     const val HEIGHT = 1350
 
+    /**
+     * Daily-challenge context printed on the share card: the local date key
+     * (`yyyy-MM-dd`) and the persisted best score for that date. Null for
+     * normal / challenge-code rounds.
+     */
+    data class DailyCardInfo(val dateKey: String, val bestScore: Int)
+
     fun render(
         result: RoundResult,
         locale: LocaleTag,
         isNewRecord: Boolean = false,
+        daily: DailyCardInfo? = null,
     ): Bitmap {
         val copy = GazeStrings.forLocale(locale)
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
@@ -46,7 +54,7 @@ object ShareCardRenderer {
         drawBackground(canvas)
         drawDecorations(canvas)
         drawHeader(canvas, copy.brandWordmark, copy.brandLatin)
-        drawTitleBlock(canvas, result, locale, copy, isNewRecord)
+        drawTitleBlock(canvas, result, locale, copy, isNewRecord, daily)
         drawStatsPanel(canvas, result, locale, copy)
         drawBlobRow(canvas)
         drawFooter(canvas, copy.shareTagline, copy.shareFooter)
@@ -114,6 +122,7 @@ object ShareCardRenderer {
         locale: LocaleTag,
         copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
         isNewRecord: Boolean,
+        daily: DailyCardInfo? = null,
     ) {
         val labelPaint = textPaint(28f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkMuted.toArgb())
         labelPaint.letterSpacing = 0.12f
@@ -143,7 +152,54 @@ object ShareCardRenderer {
         val metaPaint = textPaint(30f, Typeface.create("sans-serif-medium", Typeface.NORMAL), GazeTokens.InkSecondary.toArgb())
         canvas.drawText("$difficultyName · $ended · $date", 72f, titleY + 58f, metaPaint)
 
-        drawChallengeCode(canvas, result, copy)
+        val codeRightX = drawChallengeCode(canvas, result, copy)
+        if (daily != null) drawDailyPill(canvas, daily, copy, codeRightX)
+    }
+
+    /**
+     * Daily-challenge pill on the free right side of the challenge-code row
+     * (baseline y=612): a soft terracotta rounded chip carrying the localized
+     * `每日挑战 <date> · 最佳 <score>` line. The text is auto-shrunk and the
+     * chip is placed only where it clears the measured challenge code.
+     */
+    private fun drawDailyPill(
+        canvas: Canvas,
+        daily: DailyCardInfo,
+        copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
+        codeRightX: Float,
+    ) {
+        val text = copy.dailyShareLine(daily.dateKey, daily.bestScore)
+
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = GazeTokens.Accent.toArgb()
+            alpha = 28
+            style = Paint.Style.FILL
+        }
+        val pillTextPaint = textPaint(
+            26f,
+            Typeface.create("sans-serif", Typeface.BOLD),
+            GazeTokens.AccentStrong.toArgb(),
+        )
+        val maxTextWidth = WIDTH - 72f - codeRightX - 24f - 44f
+        val textSize = fitTextSize(pillTextPaint, text, maxTextWidth.coerceAtLeast(160f), 26f, 18f)
+        pillTextPaint.textSize = textSize
+        val textWidth = pillTextPaint.measureText(text)
+        val padX = 22f
+        val pillHeight = 58f
+        val pillRight = WIDTH - 72f
+        val pillLeft = pillRight - textWidth - padX * 2f
+        val pillTop = 582f
+        val pillRect = RectF(pillLeft, pillTop, pillRight, pillTop + pillHeight)
+        canvas.drawRoundRect(pillRect, pillHeight / 2f, pillHeight / 2f, pillPaint)
+        // A faint rim keeps the chip legible on the light card.
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = GazeTokens.AccentHairline.toArgb()
+        }
+        canvas.drawRoundRect(pillRect, pillHeight / 2f, pillHeight / 2f, rimPaint)
+        val baselineY = pillTop + pillHeight / 2f + textSize * 0.36f
+        canvas.drawText(text, pillLeft + padX, baselineY, pillTextPaint)
     }
 
     /**
@@ -151,12 +207,13 @@ object ShareCardRenderer {
      * at x=72 on baseline y=612 in 28sp medium muted ink; the canonical
      * `GR-XXXX-XXXX` code follows 24px after the measured label width in 46sp
      * bold accent. The stats panel below is shifted down 48px to make room.
+     * Returns the code text's right edge x for the daily pill collision check.
      */
     private fun drawChallengeCode(
         canvas: Canvas,
         result: RoundResult,
         copy: io.github.boulea7.gazerepel.i18n.GazeCopy,
-    ) {
+    ): Float {
         val baselineY = 612f
         val labelPaint = textPaint(
             28f,
@@ -173,6 +230,7 @@ object ShareCardRenderer {
         val code = ChallengeCode.codeFor(result)
         val codeX = 72f + labelPaint.measureText(copy.shareChallengeLabel) + 24f
         canvas.drawText(code, codeX, baselineY, codePaint)
+        return codeX + codePaint.measureText(code)
     }
 
     // ------------------------------------------------------------------

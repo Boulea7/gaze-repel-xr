@@ -1,5 +1,6 @@
 package io.github.boulea7.gazerepel.screenshot
 
+import io.github.boulea7.gazerepel.core.DailyChallenge
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.EndReason
 import io.github.boulea7.gazerepel.core.GameEvent
@@ -17,6 +18,7 @@ import io.github.boulea7.gazerepel.state.RoundSession
 import io.github.boulea7.gazerepel.ui.game.FxState
 import io.github.boulea7.gazerepel.ui.game.buildGameHud
 import java.nio.file.Files
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -219,6 +221,101 @@ object StoreScreenFixtures {
     }
 
     /**
+     * Pushes an empty repository so the standard HOME frames render the
+     * first-time daily card (no best for today) regardless of test order in
+     * the shared [GameApp] singleton.
+     */
+    fun emptyHomeState(locale: LocaleTag) {
+        configureSharedSettings(locale)
+        injectRepository(GameApp.shared, newTempRepository())
+    }
+
+    /**
+     * Seeds the shared [GameApp] with one completed DAILY round for the JVM's
+     * local today (date-derived seed via [DailyChallenge]) and persists the
+     * per-date best, so the HOME daily entry shows the date + today's best.
+     */
+    fun dailyHomeSample(locale: LocaleTag) {
+        configureSharedSettings(locale)
+        val app = GameApp.shared
+        injectRepository(app, newTempRepository())
+
+        val today = LocalDate.now()
+        val key = DailyChallenge.dateKey(today)
+        val stats = RoundStats(
+            score = 2860,
+            repelled = 14,
+            maxCombo = 10,
+            perfectCount = 10,
+            escaped = 2,
+            calm = 88,
+            durationMs = DailyChallenge.DAILY_DIFFICULTY.durationMs,
+            endedReason = EndReason.TIME_UP,
+        )
+        val title = TitleEvaluator.evaluate(stats = stats, overtimeRepelled = 6, unreadRepelled = 3)
+        val hero = RoundResult(
+            sessionId = "store-daily-home-$key",
+            difficulty = DailyChallenge.DAILY_DIFFICULTY,
+            stats = stats,
+            titleId = title.id,
+            achievedAtEpochMs = epochMs(today.year, today.monthValue, today.dayOfMonth, 20, 30),
+            seed = DailyChallenge.seedForDate(today),
+        )
+        val recorded = app.recordSettlement(hero, dailyDateKey = key)
+            ?: error("daily home fixture recording failed: ${app.dataError}")
+        check(app.profile.dailyBest[key] == 2860) {
+            "daily best not persisted: ${app.profile.dailyBest}"
+        }
+        println("DAILY_HOME_FIXTURE $key seed=${DailyChallenge.seedForDate(today)} recorded=${recorded.result.sessionId}")
+    }
+
+    /**
+     * A settled DAILY round for today with a fresh per-date best and the
+     * localized strip string the production [io.github.boulea7.gazerepel.ui.game.SettlementCard]
+     * receives from GameScreen.
+     */
+    fun dailySettlementSample(locale: LocaleTag): SettlementSample {
+        configureSharedSettings(locale)
+        val app = GameApp.shared
+        injectRepository(app, newTempRepository())
+
+        val today = LocalDate.now()
+        val key = DailyChallenge.dateKey(today)
+        val stats = RoundStats(
+            score = 3240,
+            repelled = 16,
+            maxCombo = 12,
+            perfectCount = 12,
+            escaped = 1,
+            calm = 92,
+            durationMs = DailyChallenge.DAILY_DIFFICULTY.durationMs,
+            endedReason = EndReason.TIME_UP,
+            ultimateCount = 1,
+        )
+        val title = TitleEvaluator.evaluate(stats = stats, overtimeRepelled = 7, unreadRepelled = 4)
+        val hero = RoundResult(
+            sessionId = "store-daily-settlement-$key",
+            difficulty = DailyChallenge.DAILY_DIFFICULTY,
+            stats = stats,
+            titleId = title.id,
+            achievedAtEpochMs = epochMs(today.year, today.monthValue, today.dayOfMonth, 20, 30),
+            seed = DailyChallenge.seedForDate(today),
+        )
+        val recorded = app.recordSettlement(hero, dailyDateKey = key)
+            ?: error("daily settlement fixture recording failed: ${app.dataError}")
+        val best = app.profile.dailyBest[key] ?: stats.score
+        val strip = GazeStrings.forLocale(locale).dailyResultStrip(key, best)
+
+        val backdrop = playingSample(locale)
+        return SettlementSample(
+            recorded = recorded,
+            isNewRecord = app.lastNewRecord,
+            backdrop = backdrop,
+            dailyStrip = strip,
+        )
+    }
+
+    /**
      * Seeds the shared [GameApp] with a realistic multi-difficulty history via
      * the real repository (13 rounds across Easy/Normal/Hard, fixed November –
      * December dates, 97 cumulative repels so 7 of 12 achievements are unlocked
@@ -335,4 +432,6 @@ data class SettlementSample(
     val recorded: io.github.boulea7.gazerepel.core.RecordedRound,
     val isNewRecord: Boolean,
     val backdrop: PlayingSample,
+    /** Non-null for the daily-challenge settlement frame (date + today's best). */
+    val dailyStrip: String? = null,
 )
