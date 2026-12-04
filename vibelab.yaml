@@ -26,6 +26,8 @@ app:
     - 主窗口完整游戏循环 + 独立第二窗口「排行榜与成就墙」，同进程状态实时同步
     - 结算卡含称号梗、六项数据与 12 个本地成就，可渲染 1080×1350 分享图经 MediaStore 保存到相册
     - 挑战码同种子约战：结算卡与分享图带 GR-XXXX-XXXX 码（难度+确定性波次种子+校验和），主菜单输码即复现同一波团子，纯本地离线社交闭环
+    - 每日挑战：主菜单「每日挑战」按本地日历日期派生确定性种子（固定标准难度，同日同波、跨设备一致），每日期最佳分存本机 Profile，菜单瓦片/结算条/分享卡胶囊显示日期与今日最佳
+    - 团子位置立体声像：击退 boing 与漏接 drop 按团子在游戏区的水平位置走等功率声像（左=cosθ、右=sinθ），主音量与静音设置照常生效
     - 首局上下文凝视教练：真实事件驱动的三态气泡（盯住→蓄力满捏合→首次击退成功），完成或跳过一次即写入 profile 永久关闭
     - 白色液态玻璃主题令牌、中英双语即时切换、降低透明度 / 大字号 / 减弱动态 / 音量 / 触觉开关
     - 眼动 + 捏合、手柄射线 + 扳机、键盘（方向键 / Space / E）三条等价输入路径；无眼动也可完整游玩
@@ -47,7 +49,9 @@ app:
 version:
   name: "0.1.0"
   notes: |
-    首个可玩实现：PICO Spatial Compose 6.3.4 白色液态玻璃空间界面；主菜单三档难度、3-2-1 倒计时、Canvas 团子波次与蓄力环、捏合/扳机/键盘击退、连击与里程碑、精神值、大招清屏、暂停与结算卡（称号/数据/新成就/分享图保存）；独立 GazeRepelHall 第二窗口（三难度 Top10 排行榜 + 12 成就墙 + 累计统计）与主窗口共享状态；设置侧栏六项偏好持久化；CC0 SoundPool 音效与刻意事件触觉；Android 13+ 返回层级；默认中文、可切 English。商店宽海报、detail-1..5 与方形海报已改用 Roborazzi/Robolectric 在 JVM 渲染的最新真实 Compose 界面（store/screens/real-*.png，经 tools/make_poster.py 按左标题右界面版式合成，沿用原有文案），商店图标与包内 R1001 图标为 make_icon.py 的赤陶玻璃卡新图标；本轮新增 GR-XXXX-XXXX 挑战码同种子约战（纯 Kotlin ChallengeCode 编解码 + 主菜单输码弹窗 + 结算卡复制条 + 分享图印码）、成就墙 3 列紧凑网格让 12 成就一屏全见（补英文 Hall 截图并重生成 detail-5/detail-3/方海报）、首局三态凝视教练 CoachOverlay（真实 GameEvent 驱动，完成/跳过一次写入 profile 永久关闭）；全量 114 个 JVM 测试 0 失败。上架前可再补 PICO Space Pro 真机 2560×1440 截图覆盖。
+    首个可玩实现：PICO Spatial Compose 6.3.4 白色液态玻璃空间界面；主菜单三档难度、3-2-1 倒计时、Canvas 团子波次与蓄力环、捏合/扳机/键盘击退、连击与里程碑、精神值、大招清屏、暂停与结算卡（称号/六项数据/新成就/分享图保存）；独立 GazeRepelHall 第二窗口（三难度 Top10 排行榜 + 12 成就墙 + 累计统计）与主窗口共享状态；设置侧栏偏好持久化；CC0 SoundPool 音效，击退/漏接按团子水平位置做等功率立体声像；刻意事件触觉、悬停零震动；Android 13+ 返回层级；默认中文、可切 English。
+    已落地 GR-XXXX-XXXX 挑战码同种子约战（纯 Kotlin 编解码+主菜单输码弹窗+结算复制条+分享图印码）、首局三态凝视教练（真实 GameEvent 驱动，完成/跳过写入 profile 永久关闭）、每日挑战（本地日期→确定性种子，同日同波跨设备一致，每日最佳存 Profile.dailyBest，菜单/结算条/分享卡胶囊展示日期与最佳）；成就墙 3 列紧凑网格让 12 成就一屏全见；主菜单紧凑重排使全部入口与三步上手在 1120x680 面板一屏可见。
+    商店宽海报、detail-1..5 与方海报由 tools/make_poster.py 从 Roborazzi/Robolectric 在 JVM 渲染的最新真实 Compose 界面合成（新增 real-home-daily-zh、real-daily-settlement-zh、real-share-card-daily-zh 三帧并重生成 home/settlement 帧），图标与包内 R1001 图标为 make_icon.py 赤陶玻璃卡新图标；docs/ROADSHOW.md 提供 3 分钟分镜、头显操作手册、六维评分映射与 8 个评委问答。全量 132 个 JVM 测试 0 失败，vibelab_check 0 FAIL。上架前可再补 PICO Space Pro 真机 2560×1440 截图与眼动链路验收。
   # contact_email is intentionally omitted: the public repo must not carry a personal email.
   # review_notes: "Test path: Home -> pick difficulty -> Start -> gaze a blob ~0.6s -> pinch; open Hall from settlement."
 
