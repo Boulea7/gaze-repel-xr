@@ -205,6 +205,9 @@ object StoreScreenFixtures {
             stats = stats,
             titleId = title.id,
             achievedAtEpochMs = epochMs(2026, 12, 3, 20, 30),
+            // Fixed seed matches the committed real-share-card-challenge-zh.png
+            // code GR-JBGW-WXKQ, so detail-1 and detail-6 show the same code.
+            seed = GAME_SEED,
         )
         val recorded = app.recordSettlement(hero)
             ?: error("fixture settlement recording failed: ${app.dataError}")

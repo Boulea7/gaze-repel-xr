@@ -380,6 +380,14 @@ fun GameScreen(
                         difficulty = recorded.result.difficulty,
                     )
                 },
+                onViewAchievements = {
+                    feedback.uiClick()
+                    openGazeHall(
+                        navigator = navigator,
+                        tab = HallTab.ACHIEVEMENTS,
+                        difficulty = recorded.result.difficulty,
+                    )
+                },
                 onHome = {
                     feedback.uiClick()
                     onExitHome()

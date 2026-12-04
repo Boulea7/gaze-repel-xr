@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.boulea7.gazerepel.core.ChallengeCode
 import io.github.boulea7.gazerepel.core.Difficulty
 import io.github.boulea7.gazerepel.core.LocaleTag
 import io.github.boulea7.gazerepel.i18n.GazeStrings
@@ -90,7 +91,8 @@ class StoreScreenScreenshotTest {
     @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
     fun realDailySettlementChinese() {
         val sample = StoreScreenFixtures.dailySettlementSample(LocaleTag.ZH)
-        captureStorePng("real-daily-settlement-zh.png") { SettlementCaptureHost(sample) }
+        val png = captureStorePng("real-daily-settlement-zh.png") { SettlementCaptureHost(sample) }
+        assertAchievementChecksVisible(png)
     }
 
     @Test
@@ -115,7 +117,13 @@ class StoreScreenScreenshotTest {
     @Config(qualifiers = StoreScreenFixtures.MAIN_QUALIFIERS, application = Application::class)
     fun realSettlementChinese() {
         val sample = StoreScreenFixtures.settlementSample(LocaleTag.ZH)
-        captureStorePng("real-settlement-zh.png") { SettlementCaptureHost(sample) }
+        val png = captureStorePng("real-settlement-zh.png") { SettlementCaptureHost(sample) }
+        // The fixture hero uses GAME_SEED, so the production code path must
+        // print the same GR-JBGW-WXKQ code as the committed share-card frame.
+        val code = ChallengeCode.codeFor(sample.recorded.result)
+        assertTrue("settlement challenge code must use the GR prefix: $code", code.startsWith("GR-"))
+        println("SETTLEMENT_CODE $code")
+        assertAchievementChecksVisible(png)
     }
 
     @Test
@@ -139,7 +147,7 @@ class StoreScreenScreenshotTest {
         captureStorePng("real-hall-achievements-en.png") { HallCaptureHost(LocaleTag.EN) }
     }
 
-    private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
+    private fun captureStorePng(fileName: String, content: @Composable () -> Unit): File {
         val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
         dir.mkdirs()
         val out = File(dir, fileName)
@@ -154,6 +162,31 @@ class StoreScreenScreenshotTest {
         val (width, height) = readPngDimensions(out)
         assertTrue("screenshot has no decodable dimensions: ${out.absolutePath}", width > 0 && height > 0)
         println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+        return out
+    }
+
+    /**
+     * Pixel guard for the compact achievement chips: the Success-green
+     * `CheckCircle` glyphs of every visible chip must be rasterized in the
+     * settlement PNG. The previous full-row layout placed the achievement
+     * rows below the scroll viewport clip line and the bottom fade washed the
+     * few peeking glyph pixels out, so the matching count was 0; the compact
+     * three-per-row chip grid (15dp checks in 20dp tiles at xhdpi density 2,
+     * tightened from the brief's 16/22 to make both the 5- and 6-achievement
+     * frames fit without the fade) yields roughly 900-1100 matching pixels.
+     * Pixels are decoded by [PngPixelProbe]
+     * (pure JDK PNG inflate/defilter): javax.imageio is absent from the
+     * Android unit-test compile classpath and BitmapFactory trips the
+     * Robolectric/JDK 21 FileDescriptor interceptor.
+     */
+    private fun assertAchievementChecksVisible(png: File) {
+        val greenPixels = PngPixelProbe.countSuccessGreenPixels(png)
+        println("ACHIEVEMENT_GREEN_PIXELS ${png.name}=$greenPixels")
+        assertTrue(
+            "achievement check icons missing or clipped in ${png.name}: only $greenPixels " +
+                "Success-green pixels (expected >= 300 from the compact chip grid)",
+            greenPixels >= 300,
+        )
     }
 
     /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
@@ -258,9 +291,13 @@ class StoreScreenScreenshotTest {
                 fontMultiplier = 1f,
                 shareBusy = false,
                 dailyStrip = sample.dailyStrip,
+                // Mirror GameScreen's production wiring: the code encodes the
+                // recorded round's seed (the fixture hero now sets GAME_SEED).
+                challengeCode = ChallengeCode.codeFor(sample.recorded.result),
                 onSaveShare = { },
                 onReplay = { },
                 onViewHall = { },
+                onViewAchievements = { },
                 onHome = { },
             )
         }
