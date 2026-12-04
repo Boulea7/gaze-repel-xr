@@ -31,9 +31,9 @@ import java.io.File
  * Visual evidence for candidate #3's three coach beats: the real driven
  * PLAYING scene from [StoreScreenFixtures.playingSample] (deterministic seed,
  * ~68% charge ring, combo banner, ultimate button) with the production
- * [CoachBubble] rendered at animate=false in the exact bottom=196dp slot used
- * by GameScreen, so the bubble sits above the ultimate button and the bottom
- * capsule reserve without overlap.
+ * [CoachBubble] rendered at animate=false in the exact top=196dp slot used by
+ * GameScreen (interaction I02 / U12), so the bubble sits below the top HUD /
+ * milestone banner and never covers the charging target blob and ring band.
  *
  * Writes real-coach-<STAGE>-zh.png into the `store.screens.dir` property
  * (app/build/store-screens for plain runs; store/screens for recordStoreScreens).
@@ -94,11 +94,12 @@ class CoachOverlayScreenshotTest {
                 onUltimateClick = { },
             )
 
-            // Mirrors GameScreen's coach slot: full-frame BottomCenter box with
-            // the bubble lifted 196dp and inset 24dp on each side.
+            // Mirrors GameScreen's coach slot: full-frame TopCenter box with the
+            // bubble pushed down 196dp from the top and inset 24dp on each side,
+            // clearing the score pill and the milestone banner.
             Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.BottomCenter,
+                contentAlignment = Alignment.TopCenter,
             ) {
                 CoachBubble(
                     stage = stage,
@@ -107,7 +108,7 @@ class CoachOverlayScreenshotTest {
                     opaque = false,
                     onDismiss = { },
                     animate = false,
-                    modifier = Modifier.padding(bottom = 196.dp, start = 24.dp, end = 24.dp),
+                    modifier = Modifier.padding(top = 196.dp, start = 24.dp, end = 24.dp),
                 )
             }
         }

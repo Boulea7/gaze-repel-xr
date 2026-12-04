@@ -262,16 +262,20 @@ fun GameScreen(
 
         // First-round gaze coach bubble (candidate #3). Hidden once the profile
         // flag is set; only shown while PLAYING so pause / settlement hide it
-        // (the stage state is retained and resumes with the round). Positioned
-        // at bottom=196dp so it clears the 96dp-offset ultimate button and the
-        // separate bottom status capsule.
+        // (the stage state is retained and resumes with the round). The bubble
+        // now lives in the TOP safety slot (interaction I02 / onboarding U12):
+        // TopCenter with top=196dp clears the HUD score pill (bottom ~84dp) and
+        // the milestone banner slot (top=108dp, ~76dp tall -> bottom ~184dp),
+        // while the card bottom stays around y<600px@2x — well above the
+        // blob/charge-ring band at y>=739px that the old bottom=196 slot
+        // (card at ~y784-974) used to cover.
         if (!app.profile.coachCompleted &&
             coachStage != CoachStage.HIDDEN &&
             session.hud.phase == GamePhase.PLAYING
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.BottomCenter,
+                contentAlignment = Alignment.TopCenter,
             ) {
                 CoachBubble(
                     stage = coachStage,
@@ -284,7 +288,7 @@ fun GameScreen(
                             withContext(Dispatchers.IO) { app.completeCoachGuide() }
                         }
                     },
-                    modifier = Modifier.padding(bottom = 196.dp, start = 24.dp, end = 24.dp),
+                    modifier = Modifier.padding(top = 196.dp, start = 24.dp, end = 24.dp),
                 )
             }
         }
